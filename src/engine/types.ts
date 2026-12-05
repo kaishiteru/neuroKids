@@ -1,0 +1,70 @@
+export type Level = 1 | 2 | 3;
+
+export type SkillId =
+  | 'mult'
+  | 'div'
+  | 'order-ops'
+  | 'frac-equiv'
+  | 'frac-compare'
+  | 'frac-addsub'
+  | 'frac-mul'
+  | 'dec-addsub'
+  | 'dec-mul'
+  | 'fdp'
+  | 'pct-of'
+  | 'int-addsub'
+  | 'int-muldiv'
+  | 'exponents'
+  | 'ratio'
+  | 'expr'
+  | 'eq1'
+  | 'eq2'
+  | 'geometry'
+  | 'mean';
+
+/** Optional labelled diagram shown above the expression. */
+export interface Figure {
+  type: 'rect' | 'tri';
+  /** Label for the horizontal side (width / base). */
+  a: string;
+  /** Label for the vertical side (height). */
+  b: string;
+}
+
+/**
+ * What a generator returns. Text fields use a tiny markup:
+ * `{a/b}` is a stacked fraction, `^2` is a superscript, `▢` is a blank.
+ */
+export interface Draft {
+  /** Short instruction, e.g. "Simplify fully". Omitted for bare arithmetic. */
+  ask?: string;
+  /** The maths itself, shown large. */
+  expr: string;
+  fig?: Figure;
+  /** The correct answer as display text (without unit). */
+  answer: string;
+  /** Wrong answers, most instructive first. Duplicates and accidental matches are filtered out. */
+  distractors: string[];
+  /** Full answer options in a fixed order, for cards where shuffling would confuse (e.g. < = >). */
+  choices?: string[];
+  /** Set when the answer is a whole number, which allows keypad entry and neighbour distractors. */
+  numeric?: number;
+  /** Unit appended to every choice, e.g. "cm²". */
+  unit?: string;
+  /** One-line nudge shown after a first miss. Never gives the answer away. */
+  hint: string;
+  /** Worked solution shown after a second miss. */
+  steps: string[];
+}
+
+export interface Problem extends Omit<Draft, 'distractors' | 'choices'> {
+  id: string;
+  skill: SkillId;
+  level: Level;
+  /** Shuffled answer options, always containing `answer`. */
+  choices: string[];
+  /** How the learner answers this card. */
+  input: 'choice' | 'keypad';
+  /** True when this card came back from the retry queue. */
+  retry?: boolean;
+}

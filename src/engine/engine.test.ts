@@ -1,0 +1,276 @@
+import { describe, expect, it } from 'vitest';
+import { gcd, toSpeech } from './format';
+import { makeRng } from './rng';
+import { SKILLS, makeProblem } from './skills';
+import { focusSkills, newProgress, nextProblem, record, stateOf, UNLOCK_AT } from './progress';
+import type { Level, Problem, SkillId } from './types';
+
+// ---- An independent evaluator for the problem markup, using exact fractions. ----
+type Q = { n: number; d: number };
+const q = (n: number, d = 1): Q => {
+  if (d < 0) [n, d] = [-n, -d];
+  const g = gcd(n, d) || 1;
+  return { n: n / g, d: d / g };
+};
+const add = (a: Q, b: Q) => q(a.n * b.d + b.n * a.d, a.d * b.d);
+const mul = (a: Q, b: Q) => q(a.n * b.n, a.d * b.d);
+const inv = (a: Q) => q(a.d, a.n);
+const eq = (a: Q, b: Q) => a.n === b.n && a.d === b.d;
+
+function evaluate(src: string): Q {
+  const s = src.replace(/\s+/g, '').replace(/of/g, '×');
+  let i = 0;
+  const peek = () => s[i];
+  const number = (): Q => {
+    const m = /^\d+(\.\d+)?/.exec(s.slice(i));
+    if (!m) throw new Error(`number expected at ${i} in "${src}"`);
+    i += m[0].length;
+    const places = m[1] ? m[1].length - 1 : 0;
+    return q(Number(m[0].replace('.', '')), 10 ** places);
+  };
+  const primary = (): Q => {
+    if (peek() === '(') {
+      i++;
+      const v = expr();
+      i++;
+      return v;
+    }
+    if (peek() === '{') {
+      i++;
+      const top = expr();
+      if (s[i] !== '/') throw new Error(`/ expected in "${src}"`);
+      i++;
+      const bottom = expr();
+      i++;
+      return mul(top, inv(bottom));
+    }
+    if (peek() === '√') {
+      i++;
+      const v = primary();
+      return q(Math.sqrt(v.n), Math.sqrt(v.d));
+    }
+    return number();
+  };
+  const power = (): Q => {
+    const base = primary();
+    if (peek() === '^') {
+      i++;
+      const k = number().n;
+      return q(base.n ** k, base.d ** k);
+    }
+    return base;
+  };
+  const unary = (): Q => {
+    if (peek() === '−') {
+      i++;
+      return mul(q(-1), unary());
+    }
+    return power();
+  };
+  const term = (): Q => {
+    let v = unary();
+    for (;;) {
+      if (peek() === '×') {
+        i++;
+        v = mul(v, unary());
+      } else if (peek() === '÷') {
+        i++;
+        v = mul(v, inv(unary()));
+      } else if (peek() === '(') {
+        v = mul(v, unary());
+      } else return v;
+    }
+  };
+  function expr(): Q {
+    let v = term();
+    for (;;) {
+      if (peek() === '+') {
+        i++;
+        v = add(v, term());
+      } else if (peek() === '−') {
+        i++;
+        v = add(v, mul(q(-1), term()));
+      } else return v;
+    }
+  }
+  const out = expr();
+  if (i !== s.length) throw new Error(`trailing input at ${i} in "${src}"`);
+  return out;
+}
+
+const withX = (text: string, x: string) => text.replace(/x/g, `(${x})`);
+const value = (text: string): Q =>
+  text.endsWith('%') ? mul(evaluate(text.slice(0, -1)), q(1, 100)) : evaluate(text);
+const nums = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
+
+/** Returns true when `candidate` is a correct answer to the problem, worked out independently. */
+function isCorrect(p: Problem, candidate: string): boolean {
+  const { skill, expr, ask = '' } = p;
+  switch (skill) {
+    case 'mult':
+    case 'div':
+    case 'order-ops':
+    case 'frac-addsub':
+    case 'frac-mul':
+    case 'dec-addsub':
+    case 'dec-mul':
+    case 'int-addsub':
+    case 'int-muldiv':
+    case 'exponents':
+      return eq(evaluate(expr), value(candidate));
+    case 'frac-equiv': {
+      if (expr.includes('▢')) {
+        const [l, r] = expr.replace('▢', candidate).split('=');
+        return eq(evaluate(l), evaluate(r));
+      }
+      const m = /^\{(\d+)\/(\d+)\}$/.exec(candidate);
+      return !!m && gcd(+m[1], +m[2]) === 1 && eq(evaluate(expr), evaluate(candidate));
+    }
+    case 'frac-compare': {
+      const [l, r] = expr.split('▢').map(evaluate);
+      const diff = l.n * r.d - r.n * l.d;
+      return candidate === (diff > 0 ? '>' : diff < 0 ? '<' : '=');
+    }
+    case 'fdp':
+      if (ask === 'Write as a fraction') {
+        const m = /^\{(\d+)\/(\d+)\}$/.exec(candidate);
+        return !!m && gcd(+m[1], +m[2]) === 1 && eq(value(expr), value(candidate));
+      }
+      if (ask === 'Write as a percent' && !candidate.endsWith('%')) return false;
+      return eq(value(expr), value(candidate));
+    case 'pct-of': {
+      const [a, b] = nums(expr);
+      if (expr.includes('% off')) return eq(q(b * (100 - a), 100), value(candidate));
+      if (expr.includes('% of')) return eq(q(a * b, 100), value(candidate));
+      return eq(q(a * 100, b), value(candidate));
+    }
+    case 'ratio': {
+      if (ask === 'Write in simplest form') {
+        const [a, b] = nums(expr);
+        const [c, d] = nums(candidate);
+        return a * d === b * c && gcd(c, d) === 1;
+      }
+      if (ask.includes('notebooks')) {
+        const [n1, cost] = nums(ask);
+        return eq(q(cost * nums(expr)[0], n1), value(candidate));
+      }
+      if (ask.includes('train')) {
+        const [km, h] = nums(ask);
+        return eq(q(km, h), value(candidate));
+      }
+      const [l, r] = withX(expr, candidate).split('=');
+      return eq(evaluate(l), evaluate(r));
+    }
+    case 'expr': {
+      if (ask === 'Simplify') {
+        return ['2', '−3', '7'].every((x) => eq(evaluate(withX(expr, x)), evaluate(withX(candidate, x))));
+      }
+      const x = ask.replace('When x = ', '');
+      return eq(evaluate(withX(expr, x)), value(candidate));
+    }
+    case 'eq1':
+    case 'eq2': {
+      const [l, r] = withX(expr, candidate).split('=');
+      return eq(evaluate(l), evaluate(r));
+    }
+    case 'geometry': {
+      const c = Number(candidate);
+      if (p.fig?.type === 'rect' && expr === 'Area = ?') return c === nums(p.fig.a)[0] * nums(p.fig.b)[0];
+      if (p.fig?.type === 'rect' && expr === 'Perimeter = ?') return c === 2 * (nums(p.fig.a)[0] + nums(p.fig.b)[0]);
+      if (p.fig?.type === 'tri') return c === (nums(p.fig.a)[0] * nums(p.fig.b)[0]) / 2;
+      if (p.fig?.type === 'rect') return c * nums(p.fig.b)[0] === nums(expr)[0];
+      if (ask === 'Volume of a box') return c === nums(expr.replace(/cm/g, '')).reduce((a, b) => a * b, 1);
+      return c === (nums(ask)[0] / 4) ** 2;
+    }
+    case 'mean': {
+      const c = Number(candidate);
+      const xs = nums(expr);
+      const sorted = xs.slice().sort((a, b) => a - b);
+      if (ask === 'Find the mean') return c * xs.length === xs.reduce((a, b) => a + b, 0);
+      if (ask === 'Find the median') return c === sorted[2];
+      if (ask === 'Find the range') return c === sorted[4] - sorted[0];
+      const [count, m] = nums(ask);
+      return xs.reduce((a, b) => a + b, 0) + c === count * m;
+    }
+  }
+}
+
+describe('problem generators', () => {
+  for (const skill of SKILLS) {
+    for (const level of [1, 2, 3] as Level[]) {
+      it(`${skill.id} level ${level}: one right answer, the rest wrong`, () => {
+        const r = makeRng(level * 1000 + skill.id.length * 17 + skill.id.charCodeAt(0));
+        for (let n = 0; n < 400; n++) {
+          const p = makeProblem(skill.id, level, r);
+          const label = `${p.ask ?? ''} | ${p.expr} | ${p.choices.join(' ; ')} | answer ${p.answer}`;
+          expect(p.choices, label).toContain(p.answer);
+          expect(new Set(p.choices).size, label).toBe(p.choices.length);
+          expect(p.choices.length, label).toBeGreaterThanOrEqual(3);
+          expect(p.choices.length, label).toBeLessThanOrEqual(4);
+          for (const c of p.choices) {
+            expect(isCorrect(p, c), `${label} | checking ${c}`).toBe(c === p.answer);
+          }
+          if (p.numeric !== undefined) expect(String(p.numeric), label).toBe(p.answer.replace('−', '-'));
+          expect(p.hint.length, label).toBeGreaterThan(10);
+          expect(p.hint, label).not.toMatch(/NaN|undefined|Infinity/);
+          expect(p.steps.join(' '), label).not.toMatch(/NaN|undefined|Infinity|\d\.\d{4,}/);
+          expect(p.steps.length, label).toBeGreaterThan(0);
+          // Negative numbers must use the real minus sign, never an ASCII hyphen.
+          const allText = [p.ask ?? '', p.expr, p.hint, ...p.steps, ...p.choices].join(' ; ');
+          expect(allText, label).not.toMatch(/-\d/);
+          expect(toSpeech(`${p.ask ?? ''} ${p.expr}`), label).not.toMatch(/[{}^]/);
+        }
+      });
+    }
+  }
+});
+
+describe('scheduler', () => {
+  it('unlocks every skill for a learner who keeps answering correctly', () => {
+    const r = makeRng(7);
+    let p = newProgress('warmup');
+    for (let n = 0; n < 2500; n++) {
+      const problem = nextProblem(p, r);
+      p = record(p, problem, 'first-try').progress;
+    }
+    expect(p.unlocked.length).toBe(SKILLS.length);
+    expect(focusSkills(p)).toEqual([]);
+  });
+
+  it('only serves unlocked skills and brings a missed card back', () => {
+    const r = makeRng(11);
+    let p = newProgress('warmup');
+    const first = nextProblem(p, r);
+    p = record(p, first, 'missed').progress;
+    const seen: SkillId[] = [];
+    let cameBack = false;
+    for (let n = 0; n < 8; n++) {
+      const problem = nextProblem(p, r);
+      seen.push(problem.skill);
+      if (problem.id === first.id) {
+        cameBack = true;
+        expect(problem.retry).toBe(true);
+        expect(n).toBeGreaterThanOrEqual(3);
+      }
+      p = record(p, problem, 'first-try').progress;
+    }
+    expect(cameBack).toBe(true);
+    expect(p.retry).toEqual([]);
+    for (const s of seen) expect(['mult', 'div']).toContain(s);
+  });
+
+  it('never drops points below zero and opens skills at the unlock threshold', () => {
+    const r = makeRng(3);
+    let p = newProgress('warmup');
+    p = record(p, makeProblem('mult', 1, r), 'missed').progress;
+    expect(stateOf(p, 'mult').points).toBe(0);
+    let opened: SkillId[] = [];
+    for (let n = 0; n < UNLOCK_AT; n++) {
+      const res = record(p, makeProblem('mult', 1, r), 'first-try');
+      p = res.progress;
+      opened = res.opened;
+    }
+    expect(opened).toContain('frac-equiv');
+    expect(opened).toContain('geometry');
+  });
+});

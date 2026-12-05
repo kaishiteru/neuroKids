@@ -1,0 +1,119 @@
+import type { CompanionId } from './data/companions';
+import { newProgress, type Progress, type StartLevel } from './engine/progress';
+
+export interface Settings {
+  sound: boolean;
+  /** Turn off slides, bursts and bounces. */
+  still: boolean;
+  /** Muted colours and no patterns. */
+  calm: boolean;
+  night: boolean;
+  /** Cards per episode. */
+  episodeLen: 5 | 8 | 12;
+  /** Read each card aloud as it appears. */
+  autoRead: boolean;
+  /** Minutes of practice before the companion suggests a break. 0 turns it off. */
+  breakAfter: number;
+}
+
+export interface Look {
+  hair?: string;
+  skin?: string;
+  gear?: string;
+  backdrop?: string;
+}
+
+export interface Save {
+  v: 1;
+  companion: CompanionId | null;
+  look: Look;
+  progress: Progress;
+  xp: number;
+  episodes: number;
+  bestCombo: number;
+  answered: number;
+  firstTry: number;
+  /** ISO dates (local) on which at least one episode was finished. */
+  days: string[];
+  settings: Settings;
+}
+
+const KEY = 'neurokids.save.v1';
+
+export function defaultSettings(): Settings {
+  const mq = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches;
+  return {
+    sound: true,
+    still: mq('(prefers-reduced-motion: reduce)'),
+    calm: false,
+    night: mq('(prefers-color-scheme: dark)'),
+    episodeLen: 8,
+    autoRead: false,
+    breakAfter: 15,
+  };
+}
+
+export function freshSave(): Save {
+  return {
+    v: 1,
+    companion: null,
+    look: {},
+    progress: newProgress('warmup'),
+    xp: 0,
+    episodes: 0,
+    bestCombo: 0,
+    answered: 0,
+    firstTry: 0,
+    days: [],
+    settings: defaultSettings(),
+  };
+}
+
+/** Storage can be missing or blocked (private mode, embedded viewers), so every call is guarded. */
+export function loadSave(): Save {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Save;
+      if (parsed && parsed.v === 1 && parsed.progress) {
+        return { ...freshSave(), ...parsed, settings: { ...defaultSettings(), ...parsed.settings } };
+      }
+    }
+  } catch {
+    // fall through to a fresh save
+  }
+  return freshSave();
+}
+
+export function storeSave(save: Save): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(save));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startSave(save: Save, companion: CompanionId, start: StartLevel): Save {
+  return { ...save, companion, progress: newProgress(start) };
+}
+
+export function today(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Current run of training days. One missed day is forgiven, so a single off day never wipes a streak. */
+export function streak(days: string[]): number {
+  if (!days.length) return 0;
+  const toNum = (iso: string) => Math.round(new Date(`${iso}T12:00:00`).getTime() / 86400000);
+  const sorted = [...new Set(days)].map(toNum).sort((a, b) => b - a);
+  if (toNum(today()) - sorted[0] > 2) return 0;
+  let run = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i - 1] - sorted[i] <= 2) run++;
+    else break;
+  }
+  return run;
+}
