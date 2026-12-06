@@ -30,7 +30,7 @@ function tone(freq: number, start: number, length: number, volume: number, type:
   osc.stop(t0 + length + 0.02);
 }
 
-export type Sfx = 'tap' | 'correct' | 'combo' | 'notyet' | 'episode';
+export type Sfx = 'tap' | 'correct' | 'combo' | 'notyet' | 'episode' | 'attack';
 
 /** Call from a click or tap handler so browsers allow playback. */
 export function play(sfx: Sfx) {
@@ -50,6 +50,12 @@ export function play(sfx: Sfx) {
     case 'notyet':
       // Soft and low. It should never feel like a buzzer.
       tone(300, 0, 0.16, 0.05, 'sine');
+      break;
+    case 'attack':
+      // A rising charge, then a thump timed to the hit.
+      [300, 420, 560, 760].forEach((f, i) => tone(f, i * 0.09, 0.12, 0.06, 'sawtooth'));
+      tone(110, 0.85, 0.28, 0.14, 'square');
+      tone(880, 0.85, 0.2, 0.06, 'triangle');
       break;
     case 'episode':
       [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.3, 0.09, 'triangle'));

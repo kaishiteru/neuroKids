@@ -1,17 +1,28 @@
 import { focusSkills, isMastered, pipsFor, stateOf, UNLOCK_AT, type Progress } from '../engine/progress';
-import { ARCS, SKILLS, SKILL_BY_ID } from '../engine/skills';
-import type { SkillId } from '../engine/types';
+import { ARCS, SKILL_BY_ID, skillsOf } from '../engine/skills';
+import type { SkillId, Subject } from '../engine/types';
+import { SubjectSwitch } from './SubjectSwitch';
 
-export function PathScreen({ progress, onPractise }: { progress: Progress; onPractise: (id: SkillId) => void }) {
+export function PathScreen({
+  progress,
+  onPractise,
+  onSubject,
+}: {
+  progress: Progress;
+  onPractise: (id: SkillId) => void;
+  onSubject: (subject: Subject) => void;
+}) {
+  const SKILLS = skillsOf(progress.subject);
   const focus = focusSkills(progress);
   const mastered = SKILLS.filter((s) => isMastered(stateOf(progress, s.id).points)).length;
   return (
     <div className="screen path">
       <h1 className="display">Techniques</h1>
+      <SubjectSwitch value={progress.subject} onChange={onSubject} />
       <p className="muted">
         {progress.unlocked.length} of {SKILLS.length} open · {mastered} mastered. Fill a technique's pips to open the next one.
       </p>
-      {ARCS.map((arc) => (
+      {ARCS.filter((arc) => arc.subject === progress.subject).map((arc) => (
         <section key={arc.id} className="arc">
           <header>
             <h2 className="section-title">{arc.name}</h2>

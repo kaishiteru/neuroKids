@@ -1,6 +1,6 @@
 import type { Rng } from './rng';
-import { SKILLS, SKILL_BY_ID, makeProblem } from './skills';
-import type { Level, Problem, SkillId } from './types';
+import { SKILL_BY_ID, makeProblem, skillsOf } from './skills';
+import type { Level, Problem, SkillId, Subject } from './types';
 
 /** Points a skill can hold. Four pips of three points each. */
 export const MAX_POINTS = 12;
@@ -10,6 +10,8 @@ export const UNLOCK_AT = 5;
 const FOCUS_SIZE = 3;
 /** A missed card comes back after this many other cards. */
 const RETRY_GAP = 3;
+/** How many recent prompts to steer away from. */
+const RECENT = 6;
 
 export interface SkillState {
   points: number;
@@ -20,12 +22,15 @@ export interface SkillState {
 }
 
 export interface Progress {
+  subject: Subject;
   skills: Partial<Record<SkillId, SkillState>>;
   unlocked: SkillId[];
   /** Total cards answered, used as a clock for spacing. */
   cards: number;
   /** Missed problems waiting to come back. */
   retry: { due: number; problem: Problem }[];
+  /** Prompts of the last few cards, so the same question is not dealt twice in a row. */
+  recent: string[];
 }
 
 export type StartLevel = 'warmup' | 'middle' | 'push';
@@ -43,12 +48,16 @@ const HEAD_START: Record<StartLevel, Partial<Record<SkillId, number>>> = {
   push: { mult: 9, div: 8, 'order-ops': 5, 'frac-equiv': 5, 'dec-addsub': 4 },
 };
 
-export function newProgress(start: StartLevel): Progress {
+export function newProgress(subject: Subject, start: StartLevel = 'warmup'): Progress {
+  if (subject !== 'maths') {
+    // Other subjects always begin at the start of their timeline.
+    return { subject, skills: {}, unlocked: [skillsOf(subject)[0].id], cards: 0, retry: [], recent: [] };
+  }
   const skills: Progress['skills'] = {};
   for (const [id, points] of Object.entries(HEAD_START[start])) {
     skills[id as SkillId] = { points: points!, seen: 0, correct: 0, last: 0 };
   }
-  const progress: Progress = { skills, unlocked: [...STARTS[start]], cards: 0, retry: [] };
+  const progress: Progress = { subject, skills, unlocked: [...STARTS[start]], cards: 0, retry: [], recent: [] };
   // Anything the head start already qualifies for is open from the beginning.
   progress.unlocked.push(...newlyUnlockable(progress));
   return progress;
@@ -63,14 +72,14 @@ export const isMastered = (points: number) => points >= MAX_POINTS;
 
 /** Skills whose prerequisites are met but which are not open yet. */
 export function newlyUnlockable(p: Progress): SkillId[] {
-  return SKILLS.filter(
+  return skillsOf(p.subject).filter(
     (s) => !p.unlocked.includes(s.id) && s.needs.every((n) => stateOf(p, n).points >= UNLOCK_AT),
   ).map((s) => s.id);
 }
 
 /** The unmastered skills that get most of the practice right now, easiest first. */
 export function focusSkills(p: Progress): SkillId[] {
-  return SKILLS.filter((s) => p.unlocked.includes(s.id) && !isMastered(stateOf(p, s.id).points))
+  return skillsOf(p.subject).filter((s) => p.unlocked.includes(s.id) && !isMastered(stateOf(p, s.id).points))
     .slice(0, FOCUS_SIZE)
     .map((s) => s.id);
 }
@@ -112,7 +121,12 @@ export function nextProblem(p: Progress, r: Rng, opts: { only?: SkillId; avoid?:
   const st = stateOf(p, skill);
   // Once a skill is going well, sometimes ask for a typed answer instead of a tap.
   const keypad = st.points >= 6 && r.chance(0.3);
-  return makeProblem(skill, levelFor(st.points), r, keypad);
+  // Re-draw a few times rather than repeat a question the learner has just seen.
+  let problem = makeProblem(skill, levelFor(st.points), r, keypad);
+  for (let i = 0; i < 8 && p.recent.includes(problem.expr); i++) {
+    problem = makeProblem(skill, levelFor(st.points), r, keypad);
+  }
+  return problem;
 }
 
 export type Outcome = 'first-try' | 'second-try' | 'missed';
@@ -138,6 +152,7 @@ export function record(p: Progress, problem: Problem, outcome: Outcome): { progr
     skills: { ...p.skills, [problem.skill]: st },
     cards: p.cards + 1,
     retry,
+    recent: [...p.recent, problem.expr].slice(-RECENT),
   };
   const opened = newlyUnlockable(progress);
   if (opened.length) progress.unlocked = [...progress.unlocked, ...opened];

@@ -1,6 +1,6 @@
 import type { CompanionId } from './data/companions';
 import { newProgress, type Progress, type StartLevel } from './engine/progress';
-import type { Problem, SkillId } from './engine/types';
+import type { Problem, SkillId, Subject } from './engine/types';
 
 export interface Settings {
   sound: boolean;
@@ -42,14 +42,14 @@ export interface Session {
   only?: SkillId;
 }
 
-export interface Save {
-  v: 1;
+interface Shared {
+  v: 2;
   companion: CompanionId | null;
   look: Look;
-  progress: Progress;
+  /** The subject currently selected on the home screen. */
+  subject: Subject;
   xp: number;
   episodes: number;
-  session: Session | null;
   bestCombo: number;
   answered: number;
   firstTry: number;
@@ -58,7 +58,34 @@ export interface Save {
   settings: Settings;
 }
 
-const KEY = 'neurokids.save.v1';
+export interface SubjectState {
+  progress: Progress;
+  /** The episode in progress for this subject, if any. */
+  session: Session | null;
+}
+
+/** What is written to storage: shared rewards plus separate progress for each subject. */
+export interface Stored extends Shared {
+  subjects: Record<Subject, SubjectState>;
+}
+
+/** What the screens work with: the shared rewards plus the current subject's progress and episode. */
+export interface Save extends Shared, SubjectState {}
+
+export const viewOf = (stored: Stored): Save => {
+  const { subjects, ...shared } = stored;
+  return { ...shared, ...subjects[stored.subject] };
+};
+
+/** Apply a change made against the current subject's view back onto the stored state. */
+export function applyView(stored: Stored, fn: (s: Save) => Save): Stored {
+  const { progress, session, ...shared } = fn(viewOf(stored));
+  // The change may itself switch subject; its progress still belongs to the subject it was made in.
+  return { ...shared, subjects: { ...stored.subjects, [stored.subject]: { progress, session } } };
+}
+
+const KEY = 'neurokids.save.v2';
+const OLD_KEY = 'neurokids.save.v1';
 
 export function defaultSettings(): Settings {
   const mq = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches;
@@ -73,15 +100,18 @@ export function defaultSettings(): Settings {
   };
 }
 
-export function freshSave(): Save {
+export function freshSave(): Stored {
   return {
-    v: 1,
+    v: 2,
     companion: null,
     look: {},
-    progress: newProgress('warmup'),
+    subject: 'maths',
+    subjects: {
+      maths: { progress: newProgress('maths'), session: null },
+      history: { progress: newProgress('history'), session: null },
+    },
     xp: 0,
     episodes: 0,
-    session: null,
     bestCombo: 0,
     answered: 0,
     firstTry: 0,
@@ -91,22 +121,46 @@ export function freshSave(): Save {
 }
 
 /** Storage can be missing or blocked (private mode, embedded viewers), so every call is guarded. */
-export function loadSave(): Save {
+export function loadSave(): Stored {
+  const fresh = freshSave();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Save;
-      if (parsed && parsed.v === 1 && parsed.progress) {
-        return { ...freshSave(), ...parsed, settings: { ...defaultSettings(), ...parsed.settings } };
+      const parsed = JSON.parse(raw) as Stored;
+      if (parsed && parsed.v === 2 && parsed.subjects) {
+        return {
+          ...fresh,
+          ...parsed,
+          subjects: { ...fresh.subjects, ...parsed.subjects },
+          settings: { ...fresh.settings, ...parsed.settings },
+        };
+      }
+    }
+    // Carry over a save from before subjects existed: it was all maths.
+    const old = localStorage.getItem(OLD_KEY);
+    if (old) {
+      const { progress, session, v: _v, ...rest } = JSON.parse(old);
+      if (progress) {
+        return {
+          ...fresh,
+          ...rest,
+          v: 2,
+          subject: 'maths',
+          subjects: {
+            ...fresh.subjects,
+            maths: { progress: { ...progress, subject: 'maths', recent: [] }, session: session ?? null },
+          },
+          settings: { ...fresh.settings, ...rest.settings },
+        };
       }
     }
   } catch {
     // fall through to a fresh save
   }
-  return freshSave();
+  return fresh;
 }
 
-export function storeSave(save: Save): boolean {
+export function storeSave(save: Stored): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
     return true;
@@ -115,8 +169,12 @@ export function storeSave(save: Save): boolean {
   }
 }
 
-export function startSave(save: Save, companion: CompanionId, start: StartLevel): Save {
-  return { ...save, companion, progress: newProgress(start), session: null };
+export function startSave(save: Stored, companion: CompanionId, start: StartLevel): Stored {
+  return {
+    ...save,
+    companion,
+    subjects: { ...save.subjects, maths: { progress: newProgress('maths', start), session: null } },
+  };
 }
 
 export function today(): string {

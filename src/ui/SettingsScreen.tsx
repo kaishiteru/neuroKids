@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { pipsFor, stateOf } from '../engine/progress';
 import { SKILLS } from '../engine/skills';
-import { streak, type Save, type Settings } from '../store';
+import { streak, type Save, type Settings, type Stored } from '../store';
 
 function Toggle({ label, detail, on, onChange }: { label: string; detail: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -15,10 +15,11 @@ function Toggle({ label, detail, on, onChange }: { label: string; detail: string
   );
 }
 
-function GrownUps({ save, onReset }: { save: Save; onReset: () => void }) {
+function GrownUps({ save, all, onReset }: { save: Save; all: Stored['subjects']; onReset: () => void }) {
+  const st8 = (s: (typeof SKILLS)[number]) => stateOf(all[s.subject].progress, s.id);
   const [confirming, setConfirming] = useState(false);
   const accuracy = save.answered ? Math.round((save.firstTry / save.answered) * 100) : 0;
-  const rows = SKILLS.filter((s) => stateOf(save.progress, s.id).seen > 0);
+  const rows = SKILLS.filter((s) => st8(s).seen > 0);
   return (
     <section className="grownups">
       <div className="stat-row">
@@ -54,7 +55,7 @@ function GrownUps({ save, onReset }: { save: Save; onReset: () => void }) {
             </thead>
             <tbody>
               {rows.map((s) => {
-                const st = stateOf(save.progress, s.id);
+                const st = st8(s);
                 return (
                   <tr key={s.id}>
                     <td>{s.name}</td>
@@ -97,12 +98,14 @@ export function SettingsScreen({
   update,
   onReset,
   stored,
+  all,
 }: {
   save: Save;
   update: (fn: (s: Save) => Save) => void;
   onReset: () => void;
   /** False when the browser refused to store progress. */
   stored: boolean;
+  all: Stored['subjects'];
 }) {
   const { settings } = save;
   const set = (patch: Partial<Settings>) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
@@ -154,7 +157,7 @@ export function SettingsScreen({
 
       <h2 className="section-title">Grown-ups</h2>
       {open ? (
-        <GrownUps save={save} onReset={onReset} />
+        <GrownUps save={save} all={all} onReset={onReset} />
       ) : (
         <button
           className={`btn ghost hold ${holding ? 'holding' : ''}`}

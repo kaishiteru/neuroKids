@@ -7,6 +7,7 @@ import { makeRng } from '../engine/rng';
 import { SKILL_BY_ID } from '../engine/skills';
 import type { Problem, SkillId } from '../engine/types';
 import { today, type EpisodeRun, type Save, type Session } from '../store';
+import { Attack } from './Attack';
 import { Buddy, type Mood } from './Buddy';
 import { FigureView, MathText } from './MathText';
 import { canSpeak, play, speak } from './sound';
@@ -27,6 +28,8 @@ interface Summary {
 }
 
 const EFFORT_SPARKS = 2;
+/** The companion attacks after every this many answers. */
+const ATTACK_EVERY = 5;
 const ZERO_RUN: EpisodeRun = { done: 0, xp: 0, clean: 0, best: 0, opened: [] };
 
 const withUnit = (text: string, unit?: string) => (unit ? (unit === '%' ? `${text}%` : `${text} ${unit}`) : text);
@@ -61,6 +64,9 @@ export function Feed({
   const resumed = useMemo(() => (save.session && save.session.only === only ? save.session : null), []); // eslint-disable-line react-hooks/exhaustive-deps
   const episodesRef = useRef(save.episodes);
   const queued = useRef<Problem | null>(null);
+  const answeredRef = useRef(save.answered);
+  const attackDue = useRef(false);
+  const [attacking, setAttacking] = useState(false);
   const sameSkillRun = useRef(1);
   const drag = useRef<number | null>(null);
 
@@ -146,6 +152,24 @@ export function Feed({
 
   function advance(nextRun: EpisodeRun) {
     window.clearTimeout(timer.current);
+    if (attacking) return;
+    if (attackDue.current) {
+      attackDue.current = false;
+      setAttacking(true);
+      sfx('attack');
+      timer.current = window.setTimeout(
+        () => {
+          setAttacking(false);
+          proceed(nextRun);
+        },
+        settings.still ? 1100 : 1750,
+      );
+      return;
+    }
+    proceed(nextRun);
+  }
+
+  function proceed(nextRun: EpisodeRun) {
     if (nextRun.done >= settings.episodeLen) {
       finishEpisode(nextRun);
       return;
@@ -158,6 +182,8 @@ export function Feed({
     const { progress, opened } = record(progressRef.current, card, outcome);
     progressRef.current = progress;
     xpRef.current += xpGain;
+    answeredRef.current += 1;
+    if (answeredRef.current % ATTACK_EVERY === 0) attackDue.current = true;
     const nextRun = {
       done: run.done + 1,
       xp: run.xp + xpGain,
@@ -265,7 +291,9 @@ export function Feed({
 
   const rank = rankFor(save.xp);
   const meta = SKILL_BY_ID[card.skill];
-  const exprSize = card.expr.length > 22 ? 'small' : card.expr.length > 12 ? 'medium' : 'large';
+  const exprSize = card.expr.length > 40 ? 'text' : card.expr.length > 22 ? 'small' : card.expr.length > 12 ? 'medium' : 'large';
+  const longest = Math.max(...card.choices.map((c) => c.length));
+  const wordy = card.choices.some((c) => !c.includes('{') && c.length > 9) ? (longest > 24 ? 'wordy stacked' : 'wordy') : '';
   const pending = phase === 'correct' || phase === 'reveal';
 
   if (resting) {
@@ -437,6 +465,7 @@ export function Feed({
           </div>
           {gain !== null && <span className="gain">+{gain}</span>}
         </article>
+        {attacking && <Attack def={def} look={save.look} />}
       </main>
 
       <section className="talk" aria-live="polite">
@@ -459,7 +488,7 @@ export function Feed({
               <MathText text={withUnit(card.answer, card.unit)} />
             </b>
           </div>
-          <button className="btn primary" onClick={() => advance(run)}>
+          <button className="btn primary" onClick={() => advance(run)} disabled={attacking}>
             Got it, next
           </button>
         </section>
@@ -487,7 +516,7 @@ export function Feed({
           </div>
         </section>
       ) : (
-        <section className={`answers choices n${card.choices.length}`}>
+        <section className={`answers choices n${card.choices.length} ${wordy}`}>
           {card.choices.map((c) => {
             const isWrong = wrong.includes(c);
             const isRight = phase === 'correct' && c === card.answer;

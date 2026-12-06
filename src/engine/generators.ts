@@ -1,6 +1,6 @@
 import { fmtDec, fmtFrac, fmtInt, gcd, lcm, paren, rawFrac } from './format';
 import type { Rng } from './rng';
-import type { Draft, Level, SkillId } from './types';
+import type { Draft, Level, MathsSkillId } from './types';
 
 export type Gen = (r: Rng, L: Level) => Draft;
 
@@ -1357,7 +1357,7 @@ const mean: Gen = (r, L) => {
   };
 };
 
-export const GENERATORS: Record<SkillId, Gen> = {
+export const GENERATORS: Record<MathsSkillId, Gen> = {
   mult,
   div,
   'order-ops': orderOps,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COMPANION_BY_ID } from './data/companions';
-import type { SkillId } from './engine/types';
-import { freshSave, loadSave, startSave, storeSave, type Save } from './store';
+import type { SkillId, Subject } from './engine/types';
+import { applyView, freshSave, loadSave, startSave, storeSave, viewOf, type Save, type Stored } from './store';
 import { BuddyScreen } from './ui/BuddyScreen';
 import { Feed } from './ui/Feed';
 import { HomeScreen } from './ui/HomeScreen';
@@ -19,18 +19,19 @@ const TABS: { id: Screen; label: string; icon: string; outline?: boolean }[] = [
 ];
 
 export function App() {
-  const [save, setSave] = useState<Save>(loadSave);
+  const [stored, setStoredState] = useState<Stored>(loadSave);
+  const save = viewOf(stored);
   const [tab, setTab] = useState<Screen>('home');
   // A saved single-skill episode resumes in the same mode.
   const [only, setOnly] = useState<SkillId | undefined>(() => save.session?.only);
-  const [stored, setStored] = useState(true);
+  const [saved, setSaved] = useState(true);
   // Bumped on reset so the feed starts again from scratch.
   const [epoch, setEpoch] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setStored(storeSave(save));
-  }, [save]);
+    setSaved(storeSave(stored));
+  }, [stored]);
 
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
@@ -45,7 +46,11 @@ export function App() {
     flag('data-still', save.settings.still);
   }, [save.settings.night, save.settings.calm, save.settings.still]);
 
-  const update = useCallback((fn: (s: Save) => Save) => setSave(fn), []);
+  const update = useCallback((fn: (s: Save) => Save) => setStoredState((st) => applyView(st, fn)), []);
+  const chooseSubject = (subject: Subject) => {
+    setStoredState((st) => ({ ...st, subject }));
+    setOnly(stored.subjects[subject].session?.only);
+  };
   const def = save.companion ? COMPANION_BY_ID[save.companion] : null;
 
   return (
@@ -55,16 +60,16 @@ export function App() {
     >
       {!def ? (
         <div className="scroller" ref={scroller}>
-          <Onboarding onStart={(companion, start) => setSave((s) => startSave(s, companion, start))} />
+          <Onboarding onStart={(companion, start) => setStoredState((s) => startSave(s, companion, start))} />
         </div>
       ) : (
         <>
           <div className="scroller" ref={scroller}>
-            {tab === 'home' && <HomeScreen save={save} def={def} onTrain={() => setTab('train')} onPath={() => setTab('path')} />}
+            {tab === 'home' && <HomeScreen save={save} def={def} onSubject={chooseSubject} onTrain={() => setTab('train')} onPath={() => setTab('path')} />}
             {tab === 'train' && (
               <div className="tab-page">
                 <Feed
-                  key={`${epoch}-${only ?? 'mix'}`}
+                  key={`${epoch}-${save.subject}-${only ?? 'mix'}`}
                   save={save}
                   update={update}
                   def={def}
@@ -77,6 +82,7 @@ export function App() {
             {tab === 'path' && (
               <PathScreen
                 progress={save.progress}
+                onSubject={chooseSubject}
                 onPractise={(id) => {
                   setOnly(id);
                   setTab('train');
@@ -88,9 +94,10 @@ export function App() {
               <SettingsScreen
                 save={save}
                 update={update}
-                stored={stored}
+                all={stored.subjects}
+                stored={saved}
                 onReset={() => {
-                  setSave({ ...freshSave(), settings: save.settings });
+                  setStoredState({ ...freshSave(), settings: save.settings });
                   setOnly(undefined);
                   setEpoch((e) => e + 1);
                   setTab('home');

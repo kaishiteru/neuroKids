@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { gcd, toSpeech } from './format';
 import { makeRng } from './rng';
-import { SKILLS, makeProblem } from './skills';
+import { SKILLS, makeProblem, skillsOf } from './skills';
+import { HISTORY } from './history';
 import { focusSkills, newProgress, nextProblem, record, stateOf, UNLOCK_AT } from './progress';
 import type { Level, Problem, SkillId } from './types';
 
@@ -106,6 +107,10 @@ const nums = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
 /** Returns true when `candidate` is a correct answer to the problem, worked out independently. */
 function isCorrect(p: Problem, candidate: string): boolean {
   const { skill, expr, ask = '' } = p;
+  if (skill.startsWith('h-')) {
+    const q = Object.values(HISTORY).flat().find((item) => item.q === expr);
+    return !!q && q.answer === candidate;
+  }
   switch (skill) {
     case 'mult':
     case 'div':
@@ -192,6 +197,8 @@ function isCorrect(p: Problem, candidate: string): boolean {
       const [count, m] = nums(ask);
       return xs.reduce((a, b) => a + b, 0) + c === count * m;
     }
+    default:
+      return false;
   }
 }
 
@@ -225,21 +232,44 @@ describe('problem generators', () => {
   }
 });
 
+describe('history bank', () => {
+  it('has five questions per level, unique prompts and four distinct options each', () => {
+    const prompts = new Set<string>();
+    for (const [skill, items] of Object.entries(HISTORY)) {
+      for (const level of [1, 2, 3]) expect(items.filter((i) => i.level === level).length, `${skill} L${level}`).toBe(5);
+      for (const item of items) {
+        expect(prompts.has(item.q), item.q).toBe(false);
+        prompts.add(item.q);
+        expect(new Set([item.answer, ...item.wrong]).size, item.q).toBe(4);
+        expect(item.hint.toLowerCase(), item.q).not.toContain(item.answer.toLowerCase());
+      }
+    }
+  });
+
+  it('walks the whole history path', () => {
+    const r = makeRng(5);
+    let p = newProgress('history');
+    for (let n = 0; n < 400; n++) p = record(p, nextProblem(p, r), 'first-try').progress;
+    expect(p.unlocked.length).toBe(skillsOf('history').length);
+    expect(p.unlocked.every((id) => id.startsWith('h-'))).toBe(true);
+  });
+});
+
 describe('scheduler', () => {
   it('unlocks every skill for a learner who keeps answering correctly', () => {
     const r = makeRng(7);
-    let p = newProgress('warmup');
+    let p = newProgress('maths', 'warmup');
     for (let n = 0; n < 2500; n++) {
       const problem = nextProblem(p, r);
       p = record(p, problem, 'first-try').progress;
     }
-    expect(p.unlocked.length).toBe(SKILLS.length);
+    expect(p.unlocked.length).toBe(skillsOf('maths').length);
     expect(focusSkills(p)).toEqual([]);
   });
 
   it('only serves unlocked skills and brings a missed card back', () => {
     const r = makeRng(11);
-    let p = newProgress('warmup');
+    let p = newProgress('maths', 'warmup');
     const first = nextProblem(p, r);
     p = record(p, first, 'missed').progress;
     const seen: SkillId[] = [];
@@ -261,7 +291,7 @@ describe('scheduler', () => {
 
   it('never drops points below zero and opens skills at the unlock threshold', () => {
     const r = makeRng(3);
-    let p = newProgress('warmup');
+    let p = newProgress('maths', 'warmup');
     p = record(p, makeProblem('mult', 1, r), 'missed').progress;
     expect(stateOf(p, 'mult').points).toBe(0);
     let opened: SkillId[] = [];

@@ -1,6 +1,11 @@
 export type Level = 1 | 2 | 3;
 
+export type Subject = 'maths' | 'history';
+
+export type HistorySkillId = 'h-first-civ' | 'h-greece-rome' | 'h-medieval' | 'h-explore' | 'h-revolutions' | 'h-modern';
+
 export type SkillId =
+  | HistorySkillId
   | 'mult'
   | 'div'
   | 'order-ops'
@@ -21,6 +26,8 @@ export type SkillId =
   | 'eq2'
   | 'geometry'
   | 'mean';
+
+export type MathsSkillId = Exclude<SkillId, HistorySkillId>;
 
 /** Optional labelled diagram shown above the expression. */
 export interface Figure {

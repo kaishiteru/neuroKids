@@ -1,10 +1,12 @@
 import { MINUS } from './format';
-import { GENERATORS } from './generators';
+import { GENERATORS, type Gen } from './generators';
+import { HISTORY_GENERATORS } from './history';
 import type { Rng } from './rng';
-import type { Level, Problem, SkillId } from './types';
+import type { Level, Problem, SkillId, Subject } from './types';
 
 export interface SkillMeta {
   id: SkillId;
+  subject: Subject;
   name: string;
   /** One-line description shown on the path. */
   blurb: string;
@@ -13,48 +15,67 @@ export interface SkillMeta {
   needs: SkillId[];
 }
 
-export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes';
+export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'ancient' | 'middle-ages' | 'change' | 'modern';
 
-export const ARCS: { id: ArcId; name: string; tagline: string }[] = [
-  { id: 'core', name: 'Core Drills', tagline: 'Speed and accuracy with whole numbers' },
-  { id: 'fractions', name: 'Fraction Arc', tagline: 'Parts of a whole' },
-  { id: 'decimals', name: 'Decimal & Percent Arc', tagline: 'Points, places and percentages' },
-  { id: 'below-zero', name: 'Below Zero Arc', tagline: 'Negative numbers and powers' },
-  { id: 'algebra', name: 'Algebra Arc', tagline: 'Letters that stand for numbers' },
-  { id: 'shapes', name: 'Shapes & Data Arc', tagline: 'Area, volume and averages' },
+export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string }[] = [
+  { subject: 'maths', id: 'core', name: 'Core Drills', tagline: 'Speed and accuracy with whole numbers' },
+  { subject: 'maths', id: 'fractions', name: 'Fraction Arc', tagline: 'Parts of a whole' },
+  { subject: 'maths', id: 'decimals', name: 'Decimal & Percent Arc', tagline: 'Points, places and percentages' },
+  { subject: 'maths', id: 'below-zero', name: 'Below Zero Arc', tagline: 'Negative numbers and powers' },
+  { subject: 'maths', id: 'algebra', name: 'Algebra Arc', tagline: 'Letters that stand for numbers' },
+  { subject: 'maths', id: 'shapes', name: 'Shapes & Data Arc', tagline: 'Area, volume and averages' },
+  { subject: 'history', id: 'ancient', name: 'Ancient World', tagline: 'The first cities, Greece and Rome' },
+  { subject: 'history', id: 'middle-ages', name: 'Middle Ages', tagline: 'Castles, empires and trade routes' },
+  { subject: 'history', id: 'change', name: 'Age of Change', tagline: 'Explorers, inventors and revolutions' },
+  { subject: 'history', id: 'modern', name: 'Modern World', tagline: 'The twentieth century' },
 ];
 
 /** Ordered easiest first. The order is also the order new skills come into focus. */
 export const SKILLS: SkillMeta[] = [
-  { id: 'mult', name: 'Multiplication', blurb: 'Times tables to mental multiplying', arc: 'core', needs: [] },
-  { id: 'div', name: 'Division', blurb: 'Dividing without a calculator', arc: 'core', needs: ['mult'] },
-  { id: 'order-ops', name: 'Order of Operations', blurb: 'Which part to do first', arc: 'core', needs: ['div'] },
-  { id: 'frac-equiv', name: 'Equivalent Fractions', blurb: 'Same value, different numbers', arc: 'fractions', needs: ['mult'] },
-  { id: 'frac-compare', name: 'Comparing Fractions', blurb: 'Bigger, smaller or equal', arc: 'fractions', needs: ['frac-equiv'] },
-  { id: 'dec-addsub', name: 'Adding Decimals', blurb: 'Add and subtract with a point', arc: 'decimals', needs: ['div'] },
-  { id: 'frac-addsub', name: 'Adding Fractions', blurb: 'Add and subtract fractions', arc: 'fractions', needs: ['frac-compare'] },
-  { id: 'int-addsub', name: 'Negative Numbers', blurb: 'Adding and subtracting below zero', arc: 'below-zero', needs: ['order-ops'] },
-  { id: 'dec-mul', name: 'Multiplying Decimals', blurb: 'Shifting places and multiplying', arc: 'decimals', needs: ['dec-addsub'] },
-  { id: 'frac-mul', name: 'Multiplying Fractions', blurb: 'Multiply, divide and fractions of amounts', arc: 'fractions', needs: ['frac-addsub'] },
-  { id: 'geometry', name: 'Area & Volume', blurb: 'Rectangles, triangles and boxes', arc: 'shapes', needs: ['mult'] },
-  { id: 'fdp', name: 'Fractions, Decimals, Percents', blurb: 'Three ways to write one number', arc: 'decimals', needs: ['dec-mul', 'frac-equiv'] },
-  { id: 'exponents', name: 'Powers & Roots', blurb: 'Squares, cubes and square roots', arc: 'below-zero', needs: ['order-ops'] },
-  { id: 'int-muldiv', name: 'Multiplying Negatives', blurb: 'Sign rules for × and ÷', arc: 'below-zero', needs: ['int-addsub'] },
-  { id: 'pct-of', name: 'Percent of an Amount', blurb: 'Discounts and percentages', arc: 'decimals', needs: ['fdp'] },
-  { id: 'mean', name: 'Mean, Median, Range', blurb: 'Describing a set of numbers', arc: 'shapes', needs: ['div'] },
-  { id: 'ratio', name: 'Ratios & Rates', blurb: 'Comparing and scaling amounts', arc: 'algebra', needs: ['frac-equiv', 'div'] },
-  { id: 'expr', name: 'Expressions', blurb: 'Swapping letters for numbers', arc: 'algebra', needs: ['order-ops'] },
-  { id: 'eq1', name: 'One-Step Equations', blurb: 'Find x with one move', arc: 'algebra', needs: ['expr'] },
-  { id: 'eq2', name: 'Two-Step Equations', blurb: 'Find x with two moves', arc: 'algebra', needs: ['eq1', 'int-addsub'] },
+  { subject: 'maths', id: 'mult', name: 'Multiplication', blurb: 'Times tables to mental multiplying', arc: 'core', needs: [] },
+  { subject: 'maths', id: 'div', name: 'Division', blurb: 'Dividing without a calculator', arc: 'core', needs: ['mult'] },
+  { subject: 'maths', id: 'order-ops', name: 'Order of Operations', blurb: 'Which part to do first', arc: 'core', needs: ['div'] },
+  { subject: 'maths', id: 'frac-equiv', name: 'Equivalent Fractions', blurb: 'Same value, different numbers', arc: 'fractions', needs: ['mult'] },
+  { subject: 'maths', id: 'frac-compare', name: 'Comparing Fractions', blurb: 'Bigger, smaller or equal', arc: 'fractions', needs: ['frac-equiv'] },
+  { subject: 'maths', id: 'dec-addsub', name: 'Adding Decimals', blurb: 'Add and subtract with a point', arc: 'decimals', needs: ['div'] },
+  { subject: 'maths', id: 'frac-addsub', name: 'Adding Fractions', blurb: 'Add and subtract fractions', arc: 'fractions', needs: ['frac-compare'] },
+  { subject: 'maths', id: 'int-addsub', name: 'Negative Numbers', blurb: 'Adding and subtracting below zero', arc: 'below-zero', needs: ['order-ops'] },
+  { subject: 'maths', id: 'dec-mul', name: 'Multiplying Decimals', blurb: 'Shifting places and multiplying', arc: 'decimals', needs: ['dec-addsub'] },
+  { subject: 'maths', id: 'frac-mul', name: 'Multiplying Fractions', blurb: 'Multiply, divide and fractions of amounts', arc: 'fractions', needs: ['frac-addsub'] },
+  { subject: 'maths', id: 'geometry', name: 'Area & Volume', blurb: 'Rectangles, triangles and boxes', arc: 'shapes', needs: ['mult'] },
+  { subject: 'maths', id: 'fdp', name: 'Fractions, Decimals, Percents', blurb: 'Three ways to write one number', arc: 'decimals', needs: ['dec-mul', 'frac-equiv'] },
+  { subject: 'maths', id: 'exponents', name: 'Powers & Roots', blurb: 'Squares, cubes and square roots', arc: 'below-zero', needs: ['order-ops'] },
+  { subject: 'maths', id: 'int-muldiv', name: 'Multiplying Negatives', blurb: 'Sign rules for × and ÷', arc: 'below-zero', needs: ['int-addsub'] },
+  { subject: 'maths', id: 'pct-of', name: 'Percent of an Amount', blurb: 'Discounts and percentages', arc: 'decimals', needs: ['fdp'] },
+  { subject: 'maths', id: 'mean', name: 'Mean, Median, Range', blurb: 'Describing a set of numbers', arc: 'shapes', needs: ['div'] },
+  { subject: 'maths', id: 'ratio', name: 'Ratios & Rates', blurb: 'Comparing and scaling amounts', arc: 'algebra', needs: ['frac-equiv', 'div'] },
+  { subject: 'maths', id: 'expr', name: 'Expressions', blurb: 'Swapping letters for numbers', arc: 'algebra', needs: ['order-ops'] },
+  { subject: 'maths', id: 'eq1', name: 'One-Step Equations', blurb: 'Find x with one move', arc: 'algebra', needs: ['expr'] },
+  { subject: 'maths', id: 'eq2', name: 'Two-Step Equations', blurb: 'Find x with two moves', arc: 'algebra', needs: ['eq1', 'int-addsub'] },
+  { subject: 'history', id: 'h-first-civ', name: 'First Civilisations', blurb: 'Egypt, Mesopotamia and the first cities', arc: 'ancient', needs: [] },
+  { subject: 'history', id: 'h-greece-rome', name: 'Greece & Rome', blurb: 'Democracy, myths and an empire', arc: 'ancient', needs: ['h-first-civ'] },
+  { subject: 'history', id: 'h-medieval', name: 'Medieval World', blurb: 'Knights, plague and the Silk Road', arc: 'middle-ages', needs: ['h-greece-rome'] },
+  { subject: 'history', id: 'h-explore', name: 'Explorers & Renaissance', blurb: 'New routes, new art, new ideas', arc: 'change', needs: ['h-medieval'] },
+  { subject: 'history', id: 'h-revolutions', name: 'Revolutions', blurb: 'America, France and the age of steam', arc: 'change', needs: ['h-explore'] },
+  { subject: 'history', id: 'h-modern', name: 'The 20th Century', blurb: 'World wars, the space race and civil rights', arc: 'modern', needs: ['h-revolutions'] },
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillMeta>;
+
+const ALL_GENERATORS: Record<SkillId, Gen> = { ...GENERATORS, ...HISTORY_GENERATORS };
+
+export const SUBJECTS: { id: Subject; name: string }[] = [
+  { id: 'maths', name: 'Maths' },
+  { id: 'history', name: 'History' },
+];
+
+export const skillsOf = (subject: Subject) => SKILLS.filter((s) => s.subject === subject);
 
 let counter = 0;
 
 /** Build a ready-to-show problem: dedupe distractors, top up numeric ones, order the choices. */
 export function makeProblem(skill: SkillId, level: Level, r: Rng, allowKeypad = false): Problem {
-  const { distractors, choices: fixedChoices, ...draft } = GENERATORS[skill](r, level);
+  const { distractors, choices: fixedChoices, ...draft } = ALL_GENERATORS[skill](r, level);
   let choices: string[];
   if (fixedChoices) {
     choices = fixedChoices;

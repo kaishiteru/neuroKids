@@ -1,6 +1,6 @@
-# NeuroKids Maths
+# NeuroKids
 
-A bite-size maths trainer for neurodivergent kids aged 10 to 13. One problem per
+A bite-size maths and history trainer for neurodivergent kids aged 10 to 13. One problem per
 card, instant feedback, a companion character who reacts, and short "episodes"
 that end on a win.
 
@@ -21,15 +21,20 @@ opened directly.
 
 ## How it works
 
-- **Home** – start the next episode or resume the one in progress. The episode
+- **Home** – pick a subject (Maths or History), then start the next episode or
+  resume the one in progress. Each subject keeps its own path and its own
+  half-finished episode, so switching subject never loses anything. The episode
   is saved after every answer, so leaving with the back arrow, switching tabs or
   closing the page loses nothing.
 - **Feed** – one card at a time. A correct answer slides the next card in. A
   first miss gives a hint and a second try; a second miss shows a worked
   solution, and that card comes back a few cards later.
+- **Attacks** – after every 5 answers the companion plays a short attack on
+  the Static (the story's villain). Each companion has their own move. With
+  "Less motion" on, it shows as a still frame.
 - **Episodes** – 5, 8 or 12 cards. Each one ends with a story beat and often an
   unlock, then offers "Next episode" or "Take a break".
-- **Path** – 20 skills across six arcs (whole numbers, fractions, decimals and
+- **Path** – Maths has 20 skills across six arcs (whole numbers, fractions, decimals and
   percent, negatives and powers, algebra, shapes and data). Skills open as the
   ones before them fill up. Three or so skills are "in focus" at a time so there
   is plenty of repetition, with older skills mixed in for review.
@@ -45,10 +50,18 @@ earns sparks, and one missed day does not break a streak.
 
 ## Content
 
+Maths:
+
 Every problem is generated in code (`src/engine/generators.ts`), so there is an
 endless supply and no third-party material to license. Each generator supplies
 the answer, wrong answers based on common mistakes, a hint and worked steps.
 The skill order follows the usual grade 5 to 8 sequence.
+
+History is a bank of 90 world-history questions written for this app
+(`src/engine/history.ts`): six topics from the first civilisations to the 20th
+century, 15 questions each in three levels, every one with a clue and a short
+explanation. They cover widely taught facts and should be reviewed by an adult
+before wider use; add or edit questions in that one file.
 
 The characters, names and story are original to this project.
 

@@ -1,18 +1,22 @@
 import type { CompanionDef } from '../data/companions';
 import { nextItem, rankFor } from '../data/rewards';
 import { focusSkills, pipsFor, stateOf } from '../engine/progress';
-import { SKILL_BY_ID } from '../engine/skills';
+import { SKILL_BY_ID, SUBJECTS } from '../engine/skills';
 import { streak, type Save } from '../store';
+import type { Subject } from '../engine/types';
 import { Buddy } from './Buddy';
+import { SubjectSwitch } from './SubjectSwitch';
 
 export function HomeScreen({
   save,
   def,
+  onSubject,
   onTrain,
   onPath,
 }: {
   save: Save;
   def: CompanionDef;
+  onSubject: (subject: Subject) => void;
   onTrain: () => void;
   onPath: () => void;
 }) {
@@ -22,6 +26,7 @@ export function HomeScreen({
   const run = streak(save.days);
   const focus = focusSkills(save.progress);
   const upcoming = nextItem(save.episodes);
+  const subjectName = SUBJECTS.find((s) => s.id === save.subject)!.name;
   return (
     <div className="screen home">
       <div className="home-top">
@@ -38,8 +43,10 @@ export function HomeScreen({
         </div>
       </div>
 
+      <SubjectSwitch value={save.subject} onChange={onSubject} />
+
       <section className="card resume">
-        <h2 className="card-heading">{session ? `Episode ${episode} in progress` : `Episode ${episode}`}</h2>
+        <h2 className="card-heading">{subjectName} · {session ? `Episode ${episode} in progress` : `Episode ${episode}`}</h2>
         {session ? (
           <>
             <p>
@@ -75,7 +82,7 @@ export function HomeScreen({
 
       {focus.length > 0 && (
         <section className="card">
-          <h2 className="card-heading">Working on now</h2>
+          <h2 className="card-heading">Working on in {subjectName}</h2>
           <ul className="focus-list">
             {focus.map((id) => (
               <li key={id}>

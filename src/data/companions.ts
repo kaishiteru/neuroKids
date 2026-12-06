@@ -18,6 +18,8 @@ export interface CompanionDef {
   name: string;
   title: string;
   vibe: string;
+  /** Name of the attack that plays every few answers. */
+  move: string;
   accent: string;
   hair: string;
   eyes: string;
@@ -33,6 +35,7 @@ export const COMPANIONS: CompanionDef[] = [
     name: 'Ren',
     title: 'The Hothead',
     vibe: 'Loud, loyal and always up for one more round.',
+    move: 'Blaze Cutter',
     accent: '#ee4226',
     hair: '#e2572b',
     eyes: '#c9820a',
@@ -54,6 +57,7 @@ export const COMPANIONS: CompanionDef[] = [
     name: 'Aoi',
     title: 'The Strategist',
     vibe: 'Calm, precise and quietly funny.',
+    move: 'Tidal Arrow',
     accent: '#2563d9',
     hair: '#2b3a8f',
     eyes: '#12a3a8',
@@ -75,13 +79,14 @@ export const COMPANIONS: CompanionDef[] = [
     name: 'Miko',
     title: 'The Inventor',
     vibe: 'Cheerful tinkerer with a gadget for everything.',
+    move: 'Volt Wrench',
     accent: '#d62f7c',
     hair: '#f27aa9',
     eyes: '#7b3fd1',
     skin: '#c98e68',
     style: 'buns',
     lines: {
-      greet: ['You made it! My gadgets missed you.', 'Hi hi! Ready to crack some numbers?'],
+      greet: ['You made it! My gadgets missed you.', 'Hi hi! Ready to crack some questions?'],
       correct: ['Ding ding ding!', 'Yes! Brain power!', 'Ooh, nice one!', "That's a keeper!", 'Genius alert!', 'Spot on!'],
       combo: ['{n} in a row! My combo meter is beeping!', 'Combo ×{n}! The meter is off the chart!'],
       hint: ['Not yet! Try this:', 'Hmm, let me tinker... here:', 'So close! Clue time:'],
