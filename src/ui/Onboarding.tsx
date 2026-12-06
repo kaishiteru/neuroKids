@@ -1,17 +1,9 @@
 import { useState } from 'react';
 import { COMPANIONS, type CompanionId } from '../data/companions';
-import type { StartLevel } from '../engine/progress';
 import { Buddy } from './Buddy';
 
-const STARTS: { id: StartLevel; name: string; detail: string }[] = [
-  { id: 'warmup', name: 'Warm-up', detail: 'Times tables and division first' },
-  { id: 'middle', name: 'Steady', detail: 'Fractions, decimals, order of operations' },
-  { id: 'push', name: 'Push me', detail: 'Negatives, algebra and area too' },
-];
-
-export function Onboarding({ onStart }: { onStart: (companion: CompanionId, start: StartLevel) => void }) {
+export function Onboarding({ onStart }: { onStart: (companion: CompanionId) => void }) {
   const [who, setWho] = useState<CompanionId>('ren');
-  const [start, setStart] = useState<StartLevel>('middle');
   const def = COMPANIONS.find((c) => c.id === who)!;
   return (
     <div className="screen onboarding" style={{ ['--accent-raw' as string]: def.accent }}>
@@ -36,24 +28,7 @@ export function Onboarding({ onStart }: { onStart: (companion: CompanionId, star
         <b>{def.name}:</b> {def.vibe}
       </p>
 
-      <h2 className="section-title">Where should we start?</h2>
-      <div className="start-list" role="radiogroup" aria-label="Starting level">
-        {STARTS.map((s) => (
-          <button
-            key={s.id}
-            role="radio"
-            aria-checked={start === s.id}
-            className={`start ${start === s.id ? 'on' : ''}`}
-            onClick={() => setStart(s.id)}
-          >
-            <b>{s.name}</b>
-            <span>{s.detail}</span>
-          </button>
-        ))}
-      </div>
-      <p className="muted small">It adjusts as you go, so there is no wrong choice.</p>
-
-      <button className="btn primary big" onClick={() => onStart(who, start)}>
+      <button className="btn primary big" onClick={() => onStart(who)}>
         Start training with {def.name}
       </button>
     </div>

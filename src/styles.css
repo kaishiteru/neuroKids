@@ -1261,6 +1261,13 @@ ol {
 
 /* ------------------------------------------------------------------- home */
 
+.start-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
 .home-top {
   display: flex;
   align-items: center;

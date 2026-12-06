@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COMPANION_BY_ID } from './data/companions';
+import { newProgress } from './engine/progress';
 import type { SkillId, Subject } from './engine/types';
 import { applyView, freshSave, loadSave, startSave, storeSave, viewOf, type Save, type Stored } from './store';
 import { BuddyScreen } from './ui/BuddyScreen';
@@ -60,12 +61,18 @@ export function App() {
     >
       {!def ? (
         <div className="scroller" ref={scroller}>
-          <Onboarding onStart={(companion, start) => setStoredState((s) => startSave(s, companion, start))} />
+          <Onboarding onStart={(companion) => setStoredState((s) => startSave(s, companion))} />
         </div>
       ) : (
         <>
           <div className="scroller" ref={scroller}>
-            {tab === 'home' && <HomeScreen save={save} def={def} onSubject={chooseSubject} onTrain={() => setTab('train')} onPath={() => setTab('path')} />}
+            {tab === 'home' && (
+              <HomeScreen save={save} def={def} onSubject={chooseSubject} onTrain={() => setTab('train')} onPath={() => setTab('path')}
+                onStartLevel={(start) =>
+                  setStoredState((st) => ({ ...st, subjects: { ...st.subjects, maths: { progress: newProgress('maths', start), session: null } } }))
+                }
+              />
+            )}
             {tab === 'train' && (
               <div className="tab-page">
                 <Feed

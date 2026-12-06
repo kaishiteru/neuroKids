@@ -171,7 +171,8 @@ export function storeSave(save: Stored): boolean {
   }
 }
 
-export function startSave(save: Stored, companion: CompanionId, start: StartLevel): Stored {
+/** Maths begins at the middle level until the learner picks another on Home. */
+export function startSave(save: Stored, companion: CompanionId, start: StartLevel = 'middle'): Stored {
   return {
     ...save,
     companion,
