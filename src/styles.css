@@ -449,7 +449,7 @@ ol {
 
 .focus-chip {
   align-self: flex-start;
-  border: 2px dashed var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 99px;
   background: var(--panel);
   padding: 5px 12px;
@@ -623,7 +623,8 @@ ol {
   gap: 6px;
   margin-top: 4px;
   padding: 10px 12px;
-  border: 2px dashed var(--ink);
+  border: 0;
+  border-left: 4px solid var(--accent);
   border-radius: 12px;
   background: var(--paper);
   text-align: left;
@@ -871,7 +872,7 @@ ol {
 }
 
 .choice.notyet {
-  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   background: var(--notyet-bg);
   box-shadow: none;
   color: var(--ink-soft);
@@ -1351,7 +1352,7 @@ ol {
 }
 
 .skill.locked {
-  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   background: transparent;
   color: var(--ink-soft);
 }
@@ -1470,7 +1471,7 @@ ol {
 }
 
 .item.locked {
-  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   background: transparent;
   color: var(--ink-soft);
 }
@@ -1585,7 +1586,7 @@ ol {
 }
 
 .notice {
-  border: 2px dashed var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 12px;
   background: var(--notyet-bg);
   padding: 10px 12px;
