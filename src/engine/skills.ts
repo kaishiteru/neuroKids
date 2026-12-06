@@ -15,7 +15,7 @@ export interface SkillMeta {
   needs: SkillId[];
 }
 
-export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'ancient' | 'middle-ages' | 'change' | 'modern' | 'us-founding' | 'us-growth' | 'us-modern';
+export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'ancient' | 'middle-ages' | 'change' | 'modern' | 'us-founding' | 'us-growth' | 'us-modern' | 'life' | 'physical' | 'earth-space';
 
 export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string }[] = [
   { subject: 'maths', id: 'core', name: 'Core Drills', tagline: 'Speed and accuracy with whole numbers' },
@@ -31,6 +31,9 @@ export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string 
   { subject: 'us-history', id: 'us-founding', name: 'Founding', tagline: 'First peoples, colonies and a new country' },
   { subject: 'us-history', id: 'us-growth', name: 'A Growing Nation', tagline: 'Westward expansion, civil war and industry' },
   { subject: 'us-history', id: 'us-modern', name: 'Modern America', tagline: 'From World War II to today' },
+  { subject: 'science', id: 'life', name: 'Life Science', tagline: 'Cells, bodies and ecosystems' },
+  { subject: 'science', id: 'physical', name: 'Physical Science', tagline: 'Matter, forces and energy' },
+  { subject: 'science', id: 'earth-space', name: 'Earth & Space', tagline: 'Our planet and beyond' },
 ];
 
 /** Ordered easiest first. The order is also the order new skills come into focus. */
@@ -67,6 +70,14 @@ export const SKILLS: SkillMeta[] = [
   { subject: 'us-history', id: 'u-civil-war', name: 'Westward & Civil War', blurb: 'Expansion, slavery and the war between the states', arc: 'us-growth', needs: ['u-nation'] },
   { subject: 'us-history', id: 'u-industry', name: 'Industry & Reform', blurb: 'Railroads, inventors, immigration and the vote', arc: 'us-growth', needs: ['u-civil-war'] },
   { subject: 'us-history', id: 'u-modern', name: 'Modern America', blurb: 'Civil rights, the space race and after', arc: 'us-modern', needs: ['u-industry'] },
+  { subject: 'science', id: 's-cells', name: 'Cells & Plants', blurb: 'What living things are made of', arc: 'life', needs: [] },
+  { subject: 'science', id: 's-body', name: 'The Human Body', blurb: 'Organs and the systems they form', arc: 'life', needs: ['s-cells'] },
+  { subject: 'science', id: 's-eco', name: 'Ecosystems & Heredity', blurb: 'Food chains, adaptation and genes', arc: 'life', needs: ['s-body'] },
+  { subject: 'science', id: 's-matter', name: 'Matter', blurb: 'States, atoms and chemical change', arc: 'physical', needs: ['s-cells'] },
+  { subject: 'science', id: 's-forces', name: 'Forces & Motion', blurb: 'Gravity, friction and Newton’s laws', arc: 'physical', needs: ['s-matter'] },
+  { subject: 'science', id: 's-energy', name: 'Energy & Waves', blurb: 'Heat, light, sound and electricity', arc: 'physical', needs: ['s-forces'] },
+  { subject: 'science', id: 's-earth', name: 'Planet Earth', blurb: 'Rocks, plates, water and air', arc: 'earth-space', needs: ['s-matter'] },
+  { subject: 'science', id: 's-space', name: 'Space', blurb: 'The Sun, Moon, planets and stars', arc: 'earth-space', needs: ['s-earth'] },
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillMeta>;
@@ -77,6 +88,7 @@ export const SUBJECTS: { id: Subject; name: string }[] = [
   { id: 'maths', name: 'Maths' },
   { id: 'history', name: 'World History' },
   { id: 'us-history', name: 'US History' },
+  { id: 'science', name: 'Science' },
 ];
 
 export const skillsOf = (subject: Subject) => SKILLS.filter((s) => s.subject === subject);

@@ -1,6 +1,6 @@
 # NeuroKids
 
-A bite-size maths and history trainer for neurodivergent kids aged 10 to 13. One problem per
+A bite-size maths, history and science trainer for neurodivergent kids aged 10 to 13. One problem per
 card, instant feedback, a companion character who reacts, and short "episodes"
 that end on a win.
 
@@ -21,7 +21,7 @@ opened directly.
 
 ## How it works
 
-- **Home** – pick a subject (Maths, World History or US History), then start the next episode or
+- **Home** – pick a subject (Maths, World History, US History or Science), then start the next episode or
   resume the one in progress. Each subject keeps its own path and its own
   half-finished episode, so switching subject never loses anything. The episode
   is saved after every answer, so leaving with the back arrow, switching tabs or
@@ -64,6 +64,31 @@ levels, every one with a clue and a short explanation. Within a topic every
 question is dealt once before any comes back; only a missed card returns early,
 as a comeback. The questions cover widely taught facts and should be reviewed by
 an adult before wider use; add or edit questions in those two files.
+
+Science is a bank of 120 questions written for this app
+(`src/engine/science.ts`): eight topics across life, physical, and earth and
+space science, in the same format as history.
+
+### Where content comes from
+
+Every question so far is original, written for this app from well-established
+facts, so nothing here is copied from a textbook, exam or question set. To bring
+in outside material, use only sources whose licence allows reuse, keep each
+import in its own file with its licence and attribution, and credit it in the
+app:
+
+- **Fine to adapt with credit (CC BY):** OpenSciEd middle-school science units,
+  OpenStax textbooks, Illustrative Mathematics.
+- **Public domain:** NASA, NOAA, USGS and other US government material.
+- **Share-alike (CC BY-SA):** Wikipedia and Open Trivia Database; anything built
+  from them must be shared under the same licence.
+- **Non-commercial only:** CK-12, Core Knowledge and Khan Academy; usable only
+  while the app stays free, so best avoided.
+- **Not usable:** released exam questions and research sets such as AI2's ARC
+  science questions, which are marked non-commercial and not for redistribution.
+
+Check each source's current licence before importing; the notes above are a
+starting point, not legal advice.
 
 The characters, names and story are original to this project.
 

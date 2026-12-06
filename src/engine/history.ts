@@ -2,6 +2,7 @@ import type { Gen } from './generators';
 import type { Rng } from './rng';
 import type { Draft, HistorySkillId, Level, WorldHistorySkillId } from './types';
 import { item, type HistoryItem } from './bankItem';
+import { SCIENCE } from './science';
 import { US_HISTORY } from './usHistory';
 
 export { item, type HistoryItem } from './bankItem';
@@ -115,7 +116,7 @@ export const HISTORY: Record<WorldHistorySkillId, HistoryItem[]> = {
   ],
 };
 
-export const BANK: Record<HistorySkillId, HistoryItem[]> = { ...HISTORY, ...US_HISTORY };
+export const BANK: Record<HistorySkillId, HistoryItem[]> = { ...HISTORY, ...US_HISTORY, ...SCIENCE };
 
 export const isBankSkill = (skill: string): skill is HistorySkillId => skill in BANK;
 

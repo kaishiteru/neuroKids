@@ -246,7 +246,7 @@ describe('history bank', () => {
     }
   });
 
-  for (const subject of ['history', 'us-history'] as const) {
+  for (const subject of ['history', 'us-history', 'science'] as const) {
     it(`walks the whole ${subject} path`, () => {
       const r = makeRng(5);
       let p = newProgress(subject);

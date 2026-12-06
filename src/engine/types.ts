@@ -1,11 +1,12 @@
 export type Level = 1 | 2 | 3;
 
-export type Subject = 'maths' | 'history' | 'us-history';
+export type Subject = 'maths' | 'history' | 'us-history' | 'science';
 
 export type WorldHistorySkillId = 'h-first-civ' | 'h-greece-rome' | 'h-medieval' | 'h-explore' | 'h-revolutions' | 'h-modern';
 export type UsHistorySkillId = 'u-colonies' | 'u-revolution' | 'u-nation' | 'u-civil-war' | 'u-industry' | 'u-modern';
 /** Skills whose questions come from a written bank rather than a generator. */
-export type HistorySkillId = WorldHistorySkillId | UsHistorySkillId;
+export type ScienceSkillId = 's-cells' | 's-body' | 's-eco' | 's-matter' | 's-forces' | 's-energy' | 's-earth' | 's-space';
+export type HistorySkillId = WorldHistorySkillId | UsHistorySkillId | ScienceSkillId;
 
 export type SkillId =
   | HistorySkillId

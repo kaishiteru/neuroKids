@@ -1580,9 +1580,21 @@ ol {
   color: var(--paper);
 }
 
+.subject-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
 .subject-switch button {
-  font-size: 14px;
-  padding: 12px 2px;
+  padding: 12px 4px;
+}
+
+.subject-switch button:nth-child(2n) {
+  border-right: 0;
+}
+
+.subject-switch button:nth-child(n + 3) {
+  border-top: 2px solid var(--ink);
 }
 
 .notice {
