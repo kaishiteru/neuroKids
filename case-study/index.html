@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroKids Case Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+<style>
+:root {
+  /* Layout idea: the app's own manga page. One reading column, inked panels only
+     for the things that are lists of facts, phone screens shown as a strip. */
+  --paper: #f5f1e6;
+  --panel: #fffdf7;
+  --ink: #17141d;
+  --ink-soft: #5d586b;
+  --accent: #ee4226;
+  --spark: #ffc62e;
+  --rule: #d9d1bb;
+  --font-display: 'Dela Gothic One', 'Arial Black', Impact, sans-serif;
+  --font-body: 'M PLUS Rounded 1c', ui-rounded, 'Nunito', system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #16141c; --panel: #221f2b; --ink: #f3eedf; --ink-soft: #aaa4ba;
+    --accent: #ff5a3d; --rule: #37323f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #16141c; --panel: #221f2b; --ink: #f3eedf; --ink-soft: #aaa4ba;
+  --accent: #ff5a3d; --rule: #37323f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 17px/1.6 var(--font-body);
+}
+main {
+  max-width: 43rem;
+  margin: 0 auto;
+  padding: 48px 20px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+section, header { display: flex; flex-direction: column; gap: 14px; }
+h1, h2 { font-family: var(--font-display); font-weight: 400; margin: 0; text-wrap: balance; line-height: 1.12; }
+h1 { font-size: clamp(34px, 8vw, 54px); }
+h2 { font-size: 24px; }
+h3 { font-size: 17px; font-weight: 800; margin: 0; }
+p, ul, ol { margin: 0; }
+.lede { font-size: 20px; line-height: 1.5; }
+.muted { color: var(--ink-soft); }
+.small { font-size: 14.5px; }
+a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.cta {
+  align-self: flex-start;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+  padding: 12px 20px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.facts div { padding: 14px 16px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 0 -1px -1px 0; }
+.facts b { display: block; font: 400 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.facts span { font-size: 14px; color: var(--ink-soft); }
+.strip {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 4px 4px 14px;
+  margin: 0 -4px;
+  scroll-snap-type: x proximity;
+}
+.strip figure { margin: 0; flex: none; width: 210px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; }
+.strip img { width: 100%; height: auto; aspect-ratio: 390 / 760; object-fit: cover; object-position: top; display: block; border: 3px solid var(--ink); border-radius: 18px; }
+.strip figcaption { font-size: 14px; color: var(--ink-soft); line-height: 1.4; }
+.rules { list-style: none; padding: 0; display: flex; flex-direction: column; }
+.rules li { display: grid; grid-template-columns: 11rem 1fr; gap: 6px 20px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.rules li:last-child { border-bottom: 1px solid var(--rule); }
+.rules b { font-weight: 800; }
+.log { padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 16px; }
+.log li { counter-increment: step; display: grid; grid-template-columns: 2.2rem 1fr; gap: 0 12px; }
+.log li::before {
+  content: counter(step);
+  font: 400 15px/2.2rem var(--font-display);
+  width: 2.2rem; height: 2.2rem; text-align: center;
+  background: var(--ink); color: var(--paper); border-radius: 50%;
+}
+.log q { quotes: "“" "”"; font-weight: 700; }
+.log p + p { margin-top: 4px; }
+ul.plain { padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+.table-wrap { overflow-x: auto; }
+th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 800; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+footer { border-top: 1px solid var(--rule); padding-top: 18px; }
+@media (max-width: 520px) {
+  .rules li { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NeuroKids: a calm trainer for ADHD learners</h1>
+    <p class="lede">A phone-first practice app for neurodivergent kids aged 10 to 13. One question at a time, an original anime-style training partner, and four subjects, built as a working prototype over one working session of feedback rounds.</p>
+    <a class="cta" href="https://claude.ai/artifact/DAwqf182kraeqDb7QUCtYn">Open the prototype</a>
+  </header>
+
+  <div class="facts">
+    <div><b>4</b><span>subjects</span></div>
+    <div><b>40</b><span>skills and topics</span></div>
+    <div><b>300</b><span>written questions</span></div>
+    <div><b>20</b><span>maths generators</span></div>
+    <div><b>130</b><span>automated tests</span></div>
+  </div>
+
+  <section>
+    <h2>The brief</h2>
+    <p>The starting idea came from a parent: kids with ADHD have short attention spans, so learning should be bite-size and repetitive, with a Duolingo-like model, and it should feel as easy to keep going as a social feed. Many of these kids love anime, so a favourite character could be their learning companion. Start with maths, use only open homeschool material, and make kids feel rewarded.</p>
+    <p>Two parts of that brief changed before any code was written:</p>
+    <ul class="plain">
+      <li><b>Licensed characters became original ones.</b> Using existing anime characters would need rights the project does not have. Ren, Aoi and Miko were drawn for the app instead.</li>
+      <li><b>The endless feed became short episodes.</b> A feed designed to be hard to put down works against a child's self-regulation. Episodes of 5, 8 or 12 cards keep the low-friction flow but end at a natural stopping point, and a break reminder appears after a set time.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What it looks like</h2>
+    <div class="strip">
+      <figure><img src="home.png" alt="Home screen with a subject grid, the Maths episode card and a starting-level choice" width="390" height="844"><figcaption>Home. Pick a subject, then start or resume an episode.</figcaption></figure>
+      <figure><img src="card.png" alt="A science question card with four answer buttons and the companion speaking below it" width="390" height="760"><figcaption>One question per screen, with answers in the thumb zone.</figcaption></figure>
+      <figure><img src="attack.png" alt="Ren's Blaze Cutter attack animation hitting a spiky cloud called the Static" width="390" height="760"><figcaption>Every five answers the partner attacks “the Static”.</figcaption></figure>
+      <figure><img src="path.png" alt="The Techniques screen listing science topics, some locked" width="390" height="1100"><figcaption>Techniques open one after another as pips fill.</figcaption></figure>
+    </div>
+    <p class="muted small">The look borrows from a manga page: an inked panel holds the question, the partner talks from the gutter below it, and each partner brings their own accent colour.</p>
+  </section>
+
+  <section>
+    <h2>Design rules for this audience</h2>
+    <ul class="rules">
+      <li><b>No timers, no lives</b><span>Nothing counts down and nothing can be lost. Time pressure and loss are common triggers for shutting down.</span></li>
+      <li><b>“Not this one”</b><span>A miss is never called wrong. The first miss gives a clue, the second shows the worked steps, and effort still earns sparks.</span></li>
+      <li><b>Comebacks</b><span>A missed card returns a few cards later, so the child gets to beat it while the explanation is fresh.</span></li>
+      <li><b>Forgiving streak</b><span>One missed day does not reset the day streak.</span></li>
+      <li><b>Leave any time</b><span>The episode saves after every answer. Each subject keeps its own place, even after closing the app.</span></li>
+      <li><b>Comfort settings</b><span>Less motion, calm colours, night ink, quiet sounds, and reading each card aloud.</span></li>
+      <li><b>Private by default</b><span>Progress stays in the browser on the device. No accounts, ads or purchases.</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What is inside</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Subject</th><th>Content</th><th>How questions are made</th></tr></thead>
+        <tbody>
+          <tr><td>Maths</td><td>20 skills, from times tables to equations and area</td><td>Generated fresh each time at three levels</td></tr>
+          <tr><td>World History</td><td>6 topics, first civilisations to the 20th century</td><td class="n">90 written questions</td></tr>
+          <tr><td>US History</td><td>6 topics, first peoples to modern America</td><td class="n">90 written questions</td></tr>
+          <tr><td>Science</td><td>8 topics across life, physical, and earth and space</td><td class="n">120 written questions</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Difficulty adjusts per skill. Written topics deal every question once before any returns, so only comebacks repeat. Every maths card is checked by an independent calculator in the test suite, and every written question is checked for one clear answer, four distinct options, and a clue that does not give the answer away.</p>
+  </section>
+
+  <section>
+    <h2>How feedback shaped it</h2>
+    <ol class="log">
+      <li><div><p><q>Use less eyebrow label text. Can I back out and resume?</q></p><p class="muted">Small uppercase tags were replaced with real headings, and episodes became resumable from Home.</p></div></li>
+      <li><div><p><q>Add history, and an attack animation every 5 questions.</q></p><p class="muted">Subjects got separate paths and saved episodes. Each partner got a named move.</p></div></li>
+      <li><div><p><q>History questions are sometimes repeated. We need US vs World.</q></p><p class="muted">Dealing changed to a shuffled pass through each topic, and US History became its own track.</p></div></li>
+      <li><div><p><q>Reduce the use of dotted lines.</q></p><p class="muted">Dashed outlines on locked items, ruled-out answers and notices became solid, quieter ones.</p></div></li>
+      <li><div><p><q>Add science, from open sources if we ethically can.</q></p><p class="muted">Science was added with original questions. See the next section for why nothing was imported.</p></div></li>
+      <li><div><p><q>The first screen only relates to maths.</q></p><p class="muted">The starting-level choice moved from the first screen to the Maths card on Home.</p></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Sourcing content ethically</h2>
+    <p>The brief asked for open material. The one large science question set that could be reached during the build, about 7,800 school exam questions published for AI research, turned out to be marked non-commercial and not for redistribution, so it was deleted unused.</p>
+    <p>Every question in the app is therefore original, written from well-established facts, which nobody owns. The project README records which outside sources could be reused later and on what terms, with openly licensed middle-school curricula and US government material as the best candidates. Each licence still needs confirming before anything is imported.</p>
+  </section>
+
+  <section>
+    <h2>What is not done yet</h2>
+    <ul class="plain">
+      <li><b>No child has used it in a measured way.</b> It is built for testing with the family's own kids. There are no results to report yet.</li>
+      <li><b>The 300 written questions have not been reviewed by an adult.</b> They cover widely taught facts but need a read-through before wider use.</li>
+      <li><b>It is a web prototype.</b> It runs in a phone browser. It is not in an app store, and progress does not sync between devices.</li>
+      <li><b>No open-licensed material is in yet.</b> That is the next content step, with credit shown in the app.</li>
+    </ul>
+  </section>
+
+  <footer class="muted small">
+    <p>Built with React and TypeScript as a single self-contained page. Characters, names and story are original to the project.</p>
+  </footer>
+</main>
+</body>
+</html>
