@@ -22,8 +22,8 @@ export function BuddyScreen({
       <div className="hero">
         <Buddy def={def} look={look} mood="happy" size={190} framed />
         <div>
-          <p className="eyebrow">{def.title}</p>
           <h1 className="display">{def.name}</h1>
+          <p className="lead">{def.title}</p>
           <p className="muted">{def.vibe}</p>
         </div>
       </div>

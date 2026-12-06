@@ -1,5 +1,6 @@
 import type { CompanionId } from './data/companions';
 import { newProgress, type Progress, type StartLevel } from './engine/progress';
+import type { Problem, SkillId } from './engine/types';
 
 export interface Settings {
   sound: boolean;
@@ -23,6 +24,24 @@ export interface Look {
   backdrop?: string;
 }
 
+export interface EpisodeRun {
+  done: number;
+  xp: number;
+  clean: number;
+  best: number;
+  opened: SkillId[];
+}
+
+/** The episode in progress, kept so it can be resumed after leaving or closing the app. */
+export interface Session {
+  card: Problem;
+  phase: 'ask' | 'retry';
+  wrong: string[];
+  run: EpisodeRun;
+  combo: number;
+  only?: SkillId;
+}
+
 export interface Save {
   v: 1;
   companion: CompanionId | null;
@@ -30,6 +49,7 @@ export interface Save {
   progress: Progress;
   xp: number;
   episodes: number;
+  session: Session | null;
   bestCombo: number;
   answered: number;
   firstTry: number;
@@ -61,6 +81,7 @@ export function freshSave(): Save {
     progress: newProgress('warmup'),
     xp: 0,
     episodes: 0,
+    session: null,
     bestCombo: 0,
     answered: 0,
     firstTry: 0,
@@ -95,7 +116,7 @@ export function storeSave(save: Save): boolean {
 }
 
 export function startSave(save: Save, companion: CompanionId, start: StartLevel): Save {
-  return { ...save, companion, progress: newProgress(start) };
+  return { ...save, companion, progress: newProgress(start), session: null };
 }
 
 export function today(): string {

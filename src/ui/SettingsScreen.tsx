@@ -122,7 +122,6 @@ export function SettingsScreen({
   };
   return (
     <div className="screen settings">
-      <p className="eyebrow">Make it yours</p>
       <h1 className="display">Settings</h1>
       {!stored && (
         <p className="notice">This browser is not saving progress, so it will reset when the page closes. Try turning off private browsing.</p>

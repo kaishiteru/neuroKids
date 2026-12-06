@@ -15,7 +15,6 @@ export function Onboarding({ onStart }: { onStart: (companion: CompanionId, star
   const def = COMPANIONS.find((c) => c.id === who)!;
   return (
     <div className="screen onboarding" style={{ ['--accent-raw' as string]: def.accent }}>
-      <p className="eyebrow">NeuroKids · Maths</p>
       <h1 className="display">Pick your training partner</h1>
       <div className="pick-row" role="radiogroup" aria-label="Training partner">
         {COMPANIONS.map((c) => (

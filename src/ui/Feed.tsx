@@ -6,7 +6,7 @@ import { nextProblem, record, type Outcome, type Progress } from '../engine/prog
 import { makeRng } from '../engine/rng';
 import { SKILL_BY_ID } from '../engine/skills';
 import type { Problem, SkillId } from '../engine/types';
-import { today, type Save } from '../store';
+import { today, type EpisodeRun, type Save, type Session } from '../store';
 import { Buddy, type Mood } from './Buddy';
 import { FigureView, MathText } from './MathText';
 import { canSpeak, play, speak } from './sound';
@@ -27,6 +27,7 @@ interface Summary {
 }
 
 const EFFORT_SPARKS = 2;
+const ZERO_RUN: EpisodeRun = { done: 0, xp: 0, clean: 0, best: 0, opened: [] };
 
 const withUnit = (text: string, unit?: string) => (unit ? (unit === '%' ? `${text}%` : `${text} ${unit}`) : text);
 
@@ -36,6 +37,7 @@ export function Feed({
   def,
   only,
   onClearOnly,
+  onExit,
 }: {
   save: Save;
   update: (fn: (s: Save) => Save) => void;
@@ -43,6 +45,8 @@ export function Feed({
   /** When set, the feed practises just this skill. */
   only?: SkillId;
   onClearOnly: () => void;
+  /** Leave for the home screen. The episode is already saved. */
+  onExit: () => void;
 }) {
   const rng = useMemo(() => makeRng(), []);
   const { settings } = save;
@@ -53,38 +57,35 @@ export function Feed({
   const timer = useRef<number>();
   const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
-  const [card, setCard] = useState<Problem>(() => nextProblem(save.progress, rng, { only }));
-  const [phase, setPhase] = useState<Phase>('ask');
-  const [wrong, setWrong] = useState<string[]>([]);
+  // Pick up a saved episode if there is one for this mode.
+  const resumed = useMemo(() => (save.session && save.session.only === only ? save.session : null), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const episodesRef = useRef(save.episodes);
+  const queued = useRef<Problem | null>(null);
+  const sameSkillRun = useRef(1);
+  const drag = useRef<number | null>(null);
+
+  const [card, setCard] = useState<Problem>(() => resumed?.card ?? nextProblem(save.progress, rng, { only }));
+  const [phase, setPhase] = useState<Phase>(resumed?.phase ?? 'ask');
+  const [wrong, setWrong] = useState<string[]>(resumed?.wrong ?? []);
   const [entry, setEntry] = useState('');
-  const [combo, setCombo] = useState(0);
-  const [run, setRun] = useState({ done: 0, xp: 0, clean: 0, best: 0, opened: [] as SkillId[] });
-  const [mood, setMood] = useState<Mood>('idle');
-  const [line, setLine] = useState(() => pick(def.lines.greet));
-  const [hint, setHint] = useState<string | null>(null);
+  const [combo, setCombo] = useState(resumed?.combo ?? 0);
+  const [run, setRun] = useState<EpisodeRun>(resumed?.run ?? ZERO_RUN);
+  const [mood, setMood] = useState<Mood>(resumed?.phase === 'retry' ? 'think' : 'idle');
+  const [line, setLine] = useState(() => pick(resumed?.phase === 'retry' ? def.lines.hint : def.lines.greet));
+  const [hint, setHint] = useState<string | null>(resumed?.phase === 'retry' ? resumed.card.hint : null);
   const [gain, setGain] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [resting, setResting] = useState(false);
-  const sameSkillRun = useRef(1);
-  const drag = useRef<number | null>(null);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const persist = (session: Session | null) => update((s) => ({ ...s, session }));
 
-  // Restart the feed when the focused skill changes.
-  const firstOnly = useRef(only);
   useEffect(() => {
-    if (firstOnly.current === only) return;
-    firstOnly.current = only;
-    window.clearTimeout(timer.current);
-    setCard(nextProblem(progressRef.current, rng, { only }));
-    setPhase('ask');
-    setWrong([]);
-    setEntry('');
-    setHint(null);
-    setSummary(null);
-    setRun({ done: 0, xp: 0, clean: 0, best: 0, opened: [] });
-  }, [only, rng]);
+    // A fresh episode is saved as soon as its first card is dealt.
+    if (!resumed) persist({ card, phase: 'ask', wrong: [], run, combo, only });
+    return () => window.clearTimeout(timer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const spoken = `${card.ask ?? ''} ${card.expr}`;
   useEffect(() => {
@@ -95,10 +96,21 @@ export function Feed({
 
   const sfx = useCallback((name: Parameters<typeof play>[0]) => settings.sound && play(name), [settings.sound]);
 
-  function showNext(progress: Progress) {
+  function pickNext(progress: Progress) {
     const avoid = sameSkillRun.current >= 3 ? card.skill : undefined;
     const next = nextProblem(progress, rng, { only, avoid });
     sameSkillRun.current = next.skill === card.skill ? sameSkillRun.current + 1 : 1;
+    return next;
+  }
+
+  /** Deal the next card. `fresh` is given when no card was queued at answer time (skip, new episode). */
+  function showNext(fresh?: { run: EpisodeRun; combo: number }) {
+    let next = queued.current;
+    queued.current = null;
+    if (!next || fresh) {
+      next = pickNext(progressRef.current);
+      persist({ card: next, phase: 'ask', wrong: [], run: fresh?.run ?? run, combo: fresh?.combo ?? combo, only });
+    }
     setCard(next);
     setPhase('ask');
     setWrong([]);
@@ -109,17 +121,13 @@ export function Feed({
     setLeaving(false);
   }
 
-  function finishEpisode(nextRun: typeof run) {
-    const episode = save.episodes + 1;
+  function finishEpisode(nextRun: EpisodeRun) {
+    // The episode itself was counted and saved when its last card was answered.
+    const episode = episodesRef.current;
     const item = itemsEarned(episode).find((i) => i.at === episode);
     const rankBefore = rankFor(xpRef.current - nextRun.xp).letter;
     const rankNow = rankFor(xpRef.current).letter;
     const minutes = (Date.now() - startedAt.current) / 60000;
-    update((s) => ({
-      ...s,
-      episodes: s.episodes + 1,
-      days: s.days.includes(today()) ? s.days : [...s.days.slice(-89), today()],
-    }));
     sfx('episode');
     setMood('cheer');
     setSummary({
@@ -136,14 +144,14 @@ export function Feed({
     });
   }
 
-  function advance(nextRun: typeof run) {
+  function advance(nextRun: EpisodeRun) {
     window.clearTimeout(timer.current);
     if (nextRun.done >= settings.episodeLen) {
       finishEpisode(nextRun);
       return;
     }
     setLeaving(true);
-    timer.current = window.setTimeout(() => showNext(progressRef.current), settings.still ? 0 : 170);
+    timer.current = window.setTimeout(() => showNext(), settings.still ? 0 : 170);
   }
 
   function settle(outcome: Outcome, xpGain: number, nextCombo: number) {
@@ -159,9 +167,21 @@ export function Feed({
     };
     setRun(nextRun);
     setCombo(nextCombo);
+    // Save the state the learner would come back to: the next card, or a finished episode.
+    const finished = nextRun.done >= settings.episodeLen;
+    let session: Session | null = null;
+    if (finished) {
+      episodesRef.current += 1;
+    } else {
+      queued.current = pickNext(progress);
+      session = { card: queued.current, phase: 'ask', wrong: [], run: nextRun, combo: nextCombo, only };
+    }
     update((s) => ({
       ...s,
       progress,
+      session,
+      episodes: s.episodes + (finished ? 1 : 0),
+      days: !finished || s.days.includes(today()) ? s.days : [...s.days.slice(-89), today()],
       xp: s.xp + xpGain,
       answered: s.answered + 1,
       firstTry: s.firstTry + (outcome === 'first-try' ? 1 : 0),
@@ -196,6 +216,7 @@ export function Feed({
     } else if (phase === 'ask') {
       setPhase('retry');
       setWrong([choice]);
+      persist({ card, phase: 'retry', wrong: [choice], run, combo, only });
       setEntry('');
       setMood('think');
       setLine(pick(def.lines.hint));
@@ -223,15 +244,15 @@ export function Feed({
       update((s) => ({ ...s, progress }));
     }
     setLeaving(true);
-    timer.current = window.setTimeout(() => showNext(progressRef.current), settings.still ? 0 : 170);
+    timer.current = window.setTimeout(() => showNext({ run, combo }), settings.still ? 0 : 170);
   }
 
   function nextEpisode() {
     setSummary(null);
     setResting(false);
-    setRun({ done: 0, xp: 0, clean: 0, best: 0, opened: [] });
+    setRun(ZERO_RUN);
     setLine(pick(def.lines.greet));
-    showNext(progressRef.current);
+    showNext({ run: ZERO_RUN, combo });
   }
 
   function key(k: string) {
@@ -254,9 +275,14 @@ export function Feed({
         <h1 className="display">Break time</h1>
         <p className="lead">{def.lines.rest[0]}</p>
         <p className="muted">Your progress is saved.</p>
-        <button className="btn primary" onClick={nextEpisode}>
-          Back to training
-        </button>
+        <div className="stack">
+          <button className="btn primary" onClick={nextEpisode}>
+            Back to training
+          </button>
+          <button className="btn ghost" onClick={onExit}>
+            Home
+          </button>
+        </div>
       </div>
     );
   }
@@ -265,8 +291,8 @@ export function Feed({
     return (
       <div className="screen summary">
         <div className="burst" aria-hidden="true" />
-        <p className="eyebrow">Episode {summary.episode}</p>
         <h1 className="display clear">Clear!</h1>
+        <h2 className="section-title">Episode {summary.episode} complete</h2>
         <div className="stat-row">
           <div className="stat">
             <b>+{summary.xp}</b>
@@ -300,17 +326,17 @@ export function Feed({
         <ul className="unlocks">
           {summary.rankUp && (
             <li>
-              <span className="tag">Rank up</span> You reached Rank {summary.rankUp}
+              <b>Rank up.</b> You reached Rank {summary.rankUp}.
             </li>
           )}
           {summary.item && (
             <li>
-              <span className="tag">New {summary.item.kind}</span> {summary.item.name}. Find it under Buddy.
+              <b>New {summary.item.kind}.</b> {summary.item.name}. Find it under Buddy.
             </li>
           )}
           {summary.opened.map((id) => (
             <li key={id}>
-              <span className="tag">New technique</span> {SKILL_BY_ID[id].name}
+              <b>New technique.</b> {SKILL_BY_ID[id].name}
             </li>
           ))}
         </ul>
@@ -322,6 +348,9 @@ export function Feed({
           <button className={`btn ${summary.suggestBreak ? 'primary' : 'ghost'}`} onClick={() => setResting(true)}>
             Take a break
           </button>
+          <button className="link" onClick={onExit}>
+            Back to home
+          </button>
         </div>
       </div>
     );
@@ -330,6 +359,11 @@ export function Feed({
   return (
     <div className="screen feed">
       <header className="hud">
+        <button className="back" onClick={onExit} aria-label="Back to home. Your episode is saved.">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
         <div className="rank" title={`Rank ${rank.letter}`}>
           <span>{rank.letter}</span>
         </div>
@@ -375,7 +409,7 @@ export function Feed({
         >
           {phase === 'correct' && <div className="burst" aria-hidden="true" />}
           <div className="panel-top">
-            <span className="tag">{card.retry ? 'Comeback card' : meta.name}</span>
+            <h2 className="card-title">{card.retry ? `Comeback: ${meta.name}` : meta.name}</h2>
             {canSpeak() && (
               <button className="icon-btn" onClick={() => speak(toSpeech(spoken))} aria-label="Read the question aloud">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

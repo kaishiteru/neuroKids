@@ -21,6 +21,9 @@ opened directly.
 
 ## How it works
 
+- **Home** – start the next episode or resume the one in progress. The episode
+  is saved after every answer, so leaving with the back arrow, switching tabs or
+  closing the page loses nothing.
 - **Feed** – one card at a time. A correct answer slides the next card in. A
   first miss gives a hint and a second try; a second miss shows a worked
   solution, and that card comes back a few cards later.

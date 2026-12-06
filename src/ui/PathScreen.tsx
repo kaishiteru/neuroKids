@@ -7,7 +7,6 @@ export function PathScreen({ progress, onPractise }: { progress: Progress; onPra
   const mastered = SKILLS.filter((s) => isMastered(stateOf(progress, s.id).points)).length;
   return (
     <div className="screen path">
-      <p className="eyebrow">Your path</p>
       <h1 className="display">Techniques</h1>
       <p className="muted">
         {progress.unlocked.length} of {SKILLS.length} open · {mastered} mastered. Fill a technique's pips to open the next one.
@@ -15,8 +14,8 @@ export function PathScreen({ progress, onPractise }: { progress: Progress; onPra
       {ARCS.map((arc) => (
         <section key={arc.id} className="arc">
           <header>
-            <h2 className="tag big">{arc.name}</h2>
-            <span className="muted small">{arc.tagline}</span>
+            <h2 className="section-title">{arc.name}</h2>
+            <p className="muted small">{arc.tagline}</p>
           </header>
           <ul>
             {SKILLS.filter((s) => s.arc === arc.id).map((s) => {
