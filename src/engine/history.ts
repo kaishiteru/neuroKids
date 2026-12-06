@@ -1,31 +1,16 @@
 import type { Gen } from './generators';
-import type { HistorySkillId, Level } from './types';
+import type { Rng } from './rng';
+import type { Draft, HistorySkillId, Level, WorldHistorySkillId } from './types';
+import { item, type HistoryItem } from './bankItem';
+import { US_HISTORY } from './usHistory';
 
-export interface HistoryItem {
-  level: Level;
-  q: string;
-  answer: string;
-  wrong: [string, string, string];
-  /** A clue that does not name the answer. */
-  hint: string;
-  /** Shown after a second miss. */
-  why: string;
-}
-
-const item = (
-  level: Level,
-  q: string,
-  answer: string,
-  wrong: [string, string, string],
-  hint: string,
-  why: string,
-): HistoryItem => ({ level, q, answer, wrong, hint, why });
+export { item, type HistoryItem } from './bankItem';
 
 /**
  * World history questions written for this app. They stick to widely taught,
  * well-established facts; each has one clear answer, a clue and a short explanation.
  */
-export const HISTORY: Record<HistorySkillId, HistoryItem[]> = {
+export const HISTORY: Record<WorldHistorySkillId, HistoryItem[]> = {
   'h-first-civ': [
     item(1, 'Which river did ancient Egypt grow up around?', 'The Nile', ['The Amazon', 'The Danube', 'The Ganges'], 'It is the longest river in Africa.', 'Egypt’s farms and cities lined the Nile. Its yearly floods left rich soil for crops.'),
     item(1, 'What were the rulers of ancient Egypt called?', 'Pharaohs', ['Emperors', 'Sultans', 'Tsars'], 'Tutankhamun was one of them.', 'Pharaohs were treated as both kings and living gods.'),
@@ -130,17 +115,29 @@ export const HISTORY: Record<HistorySkillId, HistoryItem[]> = {
   ],
 };
 
-/** Level 1 draws from the easiest questions; higher levels add harder ones and keep the earlier ones as review. */
-const generatorFor =
-  (skill: HistorySkillId): Gen =>
-  (r, level) => {
-    const pool = HISTORY[skill].filter((q) => q.level <= level);
-    // Lean towards the newest level so a learner who has moved up mostly sees fresh questions.
-    const fresh = pool.filter((q) => q.level === level);
-    const q = r.chance(0.65) ? r.pick(fresh) : r.pick(pool);
-    return { expr: q.q, answer: q.answer, distractors: [...q.wrong], hint: q.hint, steps: [q.why] };
-  };
+export const BANK: Record<HistorySkillId, HistoryItem[]> = { ...HISTORY, ...US_HISTORY };
+
+export const isBankSkill = (skill: string): skill is HistorySkillId => skill in BANK;
+
+/**
+ * Deal a question the learner has not had yet in this pass through the topic.
+ * Questions at or below the current level come first, then harder ones, and only
+ * once every question has been dealt does the topic start again.
+ */
+export function drawHistory(skill: HistorySkillId, level: Level, dealt: string[], recent: string[], r: Rng): Draft {
+  const all = BANK[skill];
+  const unseen = all.filter((q) => !dealt.includes(q.q));
+  let pool = unseen.filter((q) => q.level <= level);
+  if (!pool.length && unseen.length) {
+    const easiest = Math.min(...unseen.map((q) => q.level));
+    pool = unseen.filter((q) => q.level === easiest);
+  }
+  if (!pool.length) pool = all.filter((q) => !recent.includes(q.q));
+  if (!pool.length) pool = all;
+  const q = r.pick(pool);
+  return { expr: q.q, answer: q.answer, distractors: [...q.wrong], hint: q.hint, steps: [q.why] };
+}
 
 export const HISTORY_GENERATORS = Object.fromEntries(
-  (Object.keys(HISTORY) as HistorySkillId[]).map((id) => [id, generatorFor(id)]),
+  (Object.keys(BANK) as HistorySkillId[]).map((id) => [id, ((r, level) => drawHistory(id, level, [], [], r)) as Gen]),
 ) as Record<HistorySkillId, Gen>;

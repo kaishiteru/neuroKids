@@ -21,7 +21,7 @@ opened directly.
 
 ## How it works
 
-- **Home** – pick a subject (Maths or History), then start the next episode or
+- **Home** – pick a subject (Maths, World History or US History), then start the next episode or
   resume the one in progress. Each subject keeps its own path and its own
   half-finished episode, so switching subject never loses anything. The episode
   is saved after every answer, so leaving with the back arrow, switching tabs or
@@ -57,11 +57,13 @@ endless supply and no third-party material to license. Each generator supplies
 the answer, wrong answers based on common mistakes, a hint and worked steps.
 The skill order follows the usual grade 5 to 8 sequence.
 
-History is a bank of 90 world-history questions written for this app
-(`src/engine/history.ts`): six topics from the first civilisations to the 20th
-century, 15 questions each in three levels, every one with a clue and a short
-explanation. They cover widely taught facts and should be reviewed by an adult
-before wider use; add or edit questions in that one file.
+History comes in two tracks, World History and US History, each a bank of 90
+questions written for this app (`src/engine/history.ts` and
+`src/engine/usHistory.ts`): six topics per track, 15 questions each in three
+levels, every one with a clue and a short explanation. Within a topic every
+question is dealt once before any comes back; only a missed card returns early,
+as a comeback. The questions cover widely taught facts and should be reviewed by
+an adult before wider use; add or edit questions in those two files.
 
 The characters, names and story are original to this project.
 

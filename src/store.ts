@@ -109,6 +109,7 @@ export function freshSave(): Stored {
     subjects: {
       maths: { progress: newProgress('maths'), session: null },
       history: { progress: newProgress('history'), session: null },
+      'us-history': { progress: newProgress('us-history'), session: null },
     },
     xp: 0,
     episodes: 0,

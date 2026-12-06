@@ -1,5 +1,6 @@
 import type { Rng } from './rng';
-import { SKILL_BY_ID, makeProblem, skillsOf } from './skills';
+import { BANK, drawHistory, isBankSkill } from './history';
+import { SKILL_BY_ID, makeProblem, problemFromDraft, skillsOf } from './skills';
 import type { Level, Problem, SkillId, Subject } from './types';
 
 /** Points a skill can hold. Four pips of three points each. */
@@ -31,6 +32,8 @@ export interface Progress {
   retry: { due: number; problem: Problem }[];
   /** Prompts of the last few cards, so the same question is not dealt twice in a row. */
   recent: string[];
+  /** For question-bank topics: the questions already dealt in the current pass, so none repeats early. */
+  dealt?: Partial<Record<SkillId, string[]>>;
 }
 
 export type StartLevel = 'warmup' | 'middle' | 'push';
@@ -121,6 +124,10 @@ export function nextProblem(p: Progress, r: Rng, opts: { only?: SkillId; avoid?:
   const st = stateOf(p, skill);
   // Once a skill is going well, sometimes ask for a typed answer instead of a tap.
   const keypad = st.points >= 6 && r.chance(0.3);
+  if (isBankSkill(skill)) {
+    const draft = drawHistory(skill, levelFor(st.points), p.dealt?.[skill] ?? [], p.recent, r);
+    return problemFromDraft(draft, skill, levelFor(st.points), r);
+  }
   // Re-draw a few times rather than repeat a question the learner has just seen.
   let problem = makeProblem(skill, levelFor(st.points), r, keypad);
   for (let i = 0; i < 8 && p.recent.includes(problem.expr); i++) {
@@ -154,6 +161,12 @@ export function record(p: Progress, problem: Problem, outcome: Outcome): { progr
     retry,
     recent: [...p.recent, problem.expr].slice(-RECENT),
   };
+  if (isBankSkill(problem.skill)) {
+    const before = p.dealt?.[problem.skill] ?? [];
+    const dealt = before.includes(problem.expr) ? before : [...before, problem.expr];
+    // Once the whole topic has been dealt, start a new pass.
+    progress.dealt = { ...p.dealt, [problem.skill]: dealt.length >= BANK[problem.skill].length ? [] : dealt };
+  }
   const opened = newlyUnlockable(progress);
   if (opened.length) progress.unlocked = [...progress.unlocked, ...opened];
   return { progress, opened };

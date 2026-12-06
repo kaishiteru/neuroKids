@@ -1579,6 +1579,11 @@ ol {
   color: var(--paper);
 }
 
+.subject-switch button {
+  font-size: 14px;
+  padding: 12px 2px;
+}
+
 .notice {
   border: 2px dashed var(--ink);
   border-radius: 12px;

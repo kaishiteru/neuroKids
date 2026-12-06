@@ -2,7 +2,7 @@ import { MINUS } from './format';
 import { GENERATORS, type Gen } from './generators';
 import { HISTORY_GENERATORS } from './history';
 import type { Rng } from './rng';
-import type { Level, Problem, SkillId, Subject } from './types';
+import type { Draft, Level, Problem, SkillId, Subject } from './types';
 
 export interface SkillMeta {
   id: SkillId;
@@ -15,7 +15,7 @@ export interface SkillMeta {
   needs: SkillId[];
 }
 
-export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'ancient' | 'middle-ages' | 'change' | 'modern';
+export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'ancient' | 'middle-ages' | 'change' | 'modern' | 'us-founding' | 'us-growth' | 'us-modern';
 
 export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string }[] = [
   { subject: 'maths', id: 'core', name: 'Core Drills', tagline: 'Speed and accuracy with whole numbers' },
@@ -28,6 +28,9 @@ export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string 
   { subject: 'history', id: 'middle-ages', name: 'Middle Ages', tagline: 'Castles, empires and trade routes' },
   { subject: 'history', id: 'change', name: 'Age of Change', tagline: 'Explorers, inventors and revolutions' },
   { subject: 'history', id: 'modern', name: 'Modern World', tagline: 'The twentieth century' },
+  { subject: 'us-history', id: 'us-founding', name: 'Founding', tagline: 'First peoples, colonies and a new country' },
+  { subject: 'us-history', id: 'us-growth', name: 'A Growing Nation', tagline: 'Westward expansion, civil war and industry' },
+  { subject: 'us-history', id: 'us-modern', name: 'Modern America', tagline: 'From World War II to today' },
 ];
 
 /** Ordered easiest first. The order is also the order new skills come into focus. */
@@ -58,6 +61,12 @@ export const SKILLS: SkillMeta[] = [
   { subject: 'history', id: 'h-explore', name: 'Explorers & Renaissance', blurb: 'New routes, new art, new ideas', arc: 'change', needs: ['h-medieval'] },
   { subject: 'history', id: 'h-revolutions', name: 'Revolutions', blurb: 'America, France and the age of steam', arc: 'change', needs: ['h-explore'] },
   { subject: 'history', id: 'h-modern', name: 'The 20th Century', blurb: 'World wars, the space race and civil rights', arc: 'modern', needs: ['h-revolutions'] },
+  { subject: 'us-history', id: 'u-colonies', name: 'First Peoples & Colonies', blurb: 'Native nations, Jamestown and the thirteen colonies', arc: 'us-founding', needs: [] },
+  { subject: 'us-history', id: 'u-revolution', name: 'The Revolution', blurb: 'From the Boston Tea Party to Yorktown', arc: 'us-founding', needs: ['u-colonies'] },
+  { subject: 'us-history', id: 'u-nation', name: 'A New Nation', blurb: 'The Constitution and the early republic', arc: 'us-founding', needs: ['u-revolution'] },
+  { subject: 'us-history', id: 'u-civil-war', name: 'Westward & Civil War', blurb: 'Expansion, slavery and the war between the states', arc: 'us-growth', needs: ['u-nation'] },
+  { subject: 'us-history', id: 'u-industry', name: 'Industry & Reform', blurb: 'Railroads, inventors, immigration and the vote', arc: 'us-growth', needs: ['u-civil-war'] },
+  { subject: 'us-history', id: 'u-modern', name: 'Modern America', blurb: 'Civil rights, the space race and after', arc: 'us-modern', needs: ['u-industry'] },
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillMeta>;
@@ -66,7 +75,8 @@ const ALL_GENERATORS: Record<SkillId, Gen> = { ...GENERATORS, ...HISTORY_GENERAT
 
 export const SUBJECTS: { id: Subject; name: string }[] = [
   { id: 'maths', name: 'Maths' },
-  { id: 'history', name: 'History' },
+  { id: 'history', name: 'World History' },
+  { id: 'us-history', name: 'US History' },
 ];
 
 export const skillsOf = (subject: Subject) => SKILLS.filter((s) => s.subject === subject);
@@ -75,7 +85,11 @@ let counter = 0;
 
 /** Build a ready-to-show problem: dedupe distractors, top up numeric ones, order the choices. */
 export function makeProblem(skill: SkillId, level: Level, r: Rng, allowKeypad = false): Problem {
-  const { distractors, choices: fixedChoices, ...draft } = ALL_GENERATORS[skill](r, level);
+  return problemFromDraft(ALL_GENERATORS[skill](r, level), skill, level, r, allowKeypad);
+}
+
+export function problemFromDraft(full: Draft, skill: SkillId, level: Level, r: Rng, allowKeypad = false): Problem {
+  const { distractors, choices: fixedChoices, ...draft } = full;
   let choices: string[];
   if (fixedChoices) {
     choices = fixedChoices;

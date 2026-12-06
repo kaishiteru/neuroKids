@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { gcd, toSpeech } from './format';
 import { makeRng } from './rng';
-import { SKILLS, makeProblem, skillsOf } from './skills';
-import { HISTORY } from './history';
+import { SKILLS, SKILL_BY_ID, makeProblem, skillsOf } from './skills';
+import { BANK } from './history';
 import { focusSkills, newProgress, nextProblem, record, stateOf, UNLOCK_AT } from './progress';
 import type { Level, Problem, SkillId } from './types';
 
@@ -107,8 +107,8 @@ const nums = (text: string) => (text.match(/\d+/g) ?? []).map(Number);
 /** Returns true when `candidate` is a correct answer to the problem, worked out independently. */
 function isCorrect(p: Problem, candidate: string): boolean {
   const { skill, expr, ask = '' } = p;
-  if (skill.startsWith('h-')) {
-    const q = Object.values(HISTORY).flat().find((item) => item.q === expr);
+  if (SKILL_BY_ID[skill].subject !== 'maths') {
+    const q = Object.values(BANK).flat().find((item) => item.q === expr);
     return !!q && q.answer === candidate;
   }
   switch (skill) {
@@ -235,7 +235,7 @@ describe('problem generators', () => {
 describe('history bank', () => {
   it('has five questions per level, unique prompts and four distinct options each', () => {
     const prompts = new Set<string>();
-    for (const [skill, items] of Object.entries(HISTORY)) {
+    for (const [skill, items] of Object.entries(BANK)) {
       for (const level of [1, 2, 3]) expect(items.filter((i) => i.level === level).length, `${skill} L${level}`).toBe(5);
       for (const item of items) {
         expect(prompts.has(item.q), item.q).toBe(false);
@@ -246,13 +246,30 @@ describe('history bank', () => {
     }
   });
 
-  it('walks the whole history path', () => {
-    const r = makeRng(5);
-    let p = newProgress('history');
-    for (let n = 0; n < 400; n++) p = record(p, nextProblem(p, r), 'first-try').progress;
-    expect(p.unlocked.length).toBe(skillsOf('history').length);
-    expect(p.unlocked.every((id) => id.startsWith('h-'))).toBe(true);
-  });
+  for (const subject of ['history', 'us-history'] as const) {
+    it(`walks the whole ${subject} path`, () => {
+      const r = makeRng(5);
+      let p = newProgress(subject);
+      for (let n = 0; n < 400; n++) p = record(p, nextProblem(p, r), 'first-try').progress;
+      expect(p.unlocked.length).toBe(skillsOf(subject).length);
+      expect(p.unlocked.every((id) => SKILL_BY_ID[id].subject === subject)).toBe(true);
+    });
+
+    it(`deals all 15 ${subject} questions in a topic before any repeats`, () => {
+      const r = makeRng(9);
+      const only = skillsOf(subject)[0].id;
+      let p = newProgress(subject);
+      const seen: string[] = [];
+      for (let n = 0; n < 30; n++) {
+        const problem = nextProblem(p, r, { only });
+        seen.push(problem.expr);
+        p = record(p, problem, 'first-try').progress;
+      }
+      expect(new Set(seen.slice(0, 15)).size).toBe(15);
+      expect(new Set(seen.slice(15)).size).toBe(15);
+      expect(seen[15]).not.toBe(seen[14]);
+    });
+  }
 });
 
 describe('scheduler', () => {
