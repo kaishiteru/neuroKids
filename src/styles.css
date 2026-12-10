@@ -973,6 +973,7 @@ ol {
 .feed-foot {
   display: flex;
   justify-content: center;
+  gap: 28px;
   align-items: center;
   min-height: 34px;
 }
@@ -1261,11 +1262,47 @@ ol {
 
 /* ------------------------------------------------------------------- home */
 
-.start-picker {
+.level-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 2px solid var(--paper-deep);
+}
+
+.level-row span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.level-row small {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.level-row .btn:disabled {
+  opacity: 0.35;
+  box-shadow: none;
+}
+
+.backup {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 4px 0 6px;
+}
+
+.backup textarea {
+  width: 100%;
+  border: var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 10px 12px;
+  font: 500 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+  word-break: break-all;
 }
 
 .home-top {

@@ -13,9 +13,11 @@ export interface SkillMeta {
   arc: ArcId;
   /** Skills that must reach UNLOCK_AT points before this one opens. */
   needs: SkillId[];
+  /** Maths only: the school grade where this is usually first taught. */
+  grade?: number;
 }
 
-export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'ancient' | 'middle-ages' | 'change' | 'modern' | 'us-founding' | 'us-growth' | 'us-modern' | 'life' | 'physical' | 'earth-space';
+export type ArcId = 'core' | 'fractions' | 'decimals' | 'below-zero' | 'algebra' | 'shapes' | 'higher' | 'ancient' | 'middle-ages' | 'change' | 'modern' | 'us-founding' | 'us-growth' | 'us-modern' | 'life' | 'physical' | 'earth-space';
 
 export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string }[] = [
   { subject: 'maths', id: 'core', name: 'Core Drills', tagline: 'Speed and accuracy with whole numbers' },
@@ -23,7 +25,8 @@ export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string 
   { subject: 'maths', id: 'decimals', name: 'Decimal & Percent Arc', tagline: 'Points, places and percentages' },
   { subject: 'maths', id: 'below-zero', name: 'Below Zero Arc', tagline: 'Negative numbers and powers' },
   { subject: 'maths', id: 'algebra', name: 'Algebra Arc', tagline: 'Letters that stand for numbers' },
-  { subject: 'maths', id: 'shapes', name: 'Shapes & Data Arc', tagline: 'Area, volume and averages' },
+  { subject: 'maths', id: 'shapes', name: 'Shapes & Data Arc', tagline: 'Area, volume, chance and averages' },
+  { subject: 'maths', id: 'higher', name: 'High School Arc', tagline: 'Harder equations, lines and triangles' },
   { subject: 'history', id: 'ancient', name: 'Ancient World', tagline: 'The first cities, Greece and Rome' },
   { subject: 'history', id: 'middle-ages', name: 'Middle Ages', tagline: 'Castles, empires and trade routes' },
   { subject: 'history', id: 'change', name: 'Age of Change', tagline: 'Explorers, inventors and revolutions' },
@@ -38,26 +41,32 @@ export const ARCS: { id: ArcId; subject: Subject; name: string; tagline: string 
 
 /** Ordered easiest first. The order is also the order new skills come into focus. */
 export const SKILLS: SkillMeta[] = [
-  { subject: 'maths', id: 'mult', name: 'Multiplication', blurb: 'Times tables to mental multiplying', arc: 'core', needs: [] },
-  { subject: 'maths', id: 'div', name: 'Division', blurb: 'Dividing without a calculator', arc: 'core', needs: ['mult'] },
-  { subject: 'maths', id: 'order-ops', name: 'Order of Operations', blurb: 'Which part to do first', arc: 'core', needs: ['div'] },
-  { subject: 'maths', id: 'frac-equiv', name: 'Equivalent Fractions', blurb: 'Same value, different numbers', arc: 'fractions', needs: ['mult'] },
-  { subject: 'maths', id: 'frac-compare', name: 'Comparing Fractions', blurb: 'Bigger, smaller or equal', arc: 'fractions', needs: ['frac-equiv'] },
-  { subject: 'maths', id: 'dec-addsub', name: 'Adding Decimals', blurb: 'Add and subtract with a point', arc: 'decimals', needs: ['div'] },
-  { subject: 'maths', id: 'frac-addsub', name: 'Adding Fractions', blurb: 'Add and subtract fractions', arc: 'fractions', needs: ['frac-compare'] },
-  { subject: 'maths', id: 'int-addsub', name: 'Negative Numbers', blurb: 'Adding and subtracting below zero', arc: 'below-zero', needs: ['order-ops'] },
-  { subject: 'maths', id: 'dec-mul', name: 'Multiplying Decimals', blurb: 'Shifting places and multiplying', arc: 'decimals', needs: ['dec-addsub'] },
-  { subject: 'maths', id: 'frac-mul', name: 'Multiplying Fractions', blurb: 'Multiply, divide and fractions of amounts', arc: 'fractions', needs: ['frac-addsub'] },
-  { subject: 'maths', id: 'geometry', name: 'Area & Volume', blurb: 'Rectangles, triangles and boxes', arc: 'shapes', needs: ['mult'] },
-  { subject: 'maths', id: 'fdp', name: 'Fractions, Decimals, Percents', blurb: 'Three ways to write one number', arc: 'decimals', needs: ['dec-mul', 'frac-equiv'] },
-  { subject: 'maths', id: 'exponents', name: 'Powers & Roots', blurb: 'Squares, cubes and square roots', arc: 'below-zero', needs: ['order-ops'] },
-  { subject: 'maths', id: 'int-muldiv', name: 'Multiplying Negatives', blurb: 'Sign rules for × and ÷', arc: 'below-zero', needs: ['int-addsub'] },
-  { subject: 'maths', id: 'pct-of', name: 'Percent of an Amount', blurb: 'Discounts and percentages', arc: 'decimals', needs: ['fdp'] },
-  { subject: 'maths', id: 'mean', name: 'Mean, Median, Range', blurb: 'Describing a set of numbers', arc: 'shapes', needs: ['div'] },
-  { subject: 'maths', id: 'ratio', name: 'Ratios & Rates', blurb: 'Comparing and scaling amounts', arc: 'algebra', needs: ['frac-equiv', 'div'] },
-  { subject: 'maths', id: 'expr', name: 'Expressions', blurb: 'Swapping letters for numbers', arc: 'algebra', needs: ['order-ops'] },
-  { subject: 'maths', id: 'eq1', name: 'One-Step Equations', blurb: 'Find x with one move', arc: 'algebra', needs: ['expr'] },
-  { subject: 'maths', id: 'eq2', name: 'Two-Step Equations', blurb: 'Find x with two moves', arc: 'algebra', needs: ['eq1', 'int-addsub'] },
+  { subject: 'maths', grade: 4, id: 'mult', name: 'Multiplication', blurb: 'Times tables to mental multiplying', arc: 'core', needs: [] },
+  { subject: 'maths', grade: 4, id: 'div', name: 'Division', blurb: 'Dividing without a calculator', arc: 'core', needs: ['mult'] },
+  { subject: 'maths', grade: 5, id: 'order-ops', name: 'Order of Operations', blurb: 'Which part to do first', arc: 'core', needs: ['div'] },
+  { subject: 'maths', grade: 5, id: 'frac-equiv', name: 'Equivalent Fractions', blurb: 'Same value, different numbers', arc: 'fractions', needs: ['mult'] },
+  { subject: 'maths', grade: 5, id: 'frac-compare', name: 'Comparing Fractions', blurb: 'Bigger, smaller or equal', arc: 'fractions', needs: ['frac-equiv'] },
+  { subject: 'maths', grade: 5, id: 'dec-addsub', name: 'Adding Decimals', blurb: 'Add and subtract with a point', arc: 'decimals', needs: ['div'] },
+  { subject: 'maths', grade: 6, id: 'frac-addsub', name: 'Adding Fractions', blurb: 'Add and subtract fractions', arc: 'fractions', needs: ['frac-compare'] },
+  { subject: 'maths', grade: 6, id: 'int-addsub', name: 'Negative Numbers', blurb: 'Adding and subtracting below zero', arc: 'below-zero', needs: ['order-ops'] },
+  { subject: 'maths', grade: 6, id: 'dec-mul', name: 'Multiplying Decimals', blurb: 'Shifting places and multiplying', arc: 'decimals', needs: ['dec-addsub'] },
+  { subject: 'maths', grade: 6, id: 'frac-mul', name: 'Multiplying Fractions', blurb: 'Multiply, divide and fractions of amounts', arc: 'fractions', needs: ['frac-addsub'] },
+  { subject: 'maths', grade: 5, id: 'geometry', name: 'Area & Volume', blurb: 'Rectangles, triangles and boxes', arc: 'shapes', needs: ['mult'] },
+  { subject: 'maths', grade: 6, id: 'fdp', name: 'Fractions, Decimals, Percents', blurb: 'Three ways to write one number', arc: 'decimals', needs: ['dec-mul', 'frac-equiv'] },
+  { subject: 'maths', grade: 7, id: 'exponents', name: 'Powers & Roots', blurb: 'Squares, cubes and square roots', arc: 'below-zero', needs: ['order-ops'] },
+  { subject: 'maths', grade: 7, id: 'int-muldiv', name: 'Multiplying Negatives', blurb: 'Sign rules for × and ÷', arc: 'below-zero', needs: ['int-addsub'] },
+  { subject: 'maths', grade: 7, id: 'pct-of', name: 'Percent of an Amount', blurb: 'Discounts and percentages', arc: 'decimals', needs: ['fdp'] },
+  { subject: 'maths', grade: 6, id: 'mean', name: 'Mean, Median, Range', blurb: 'Describing a set of numbers', arc: 'shapes', needs: ['div'] },
+  { subject: 'maths', grade: 6, id: 'ratio', name: 'Ratios & Rates', blurb: 'Comparing and scaling amounts', arc: 'algebra', needs: ['frac-equiv', 'div'] },
+  { subject: 'maths', grade: 6, id: 'expr', name: 'Expressions', blurb: 'Swapping letters for numbers', arc: 'algebra', needs: ['order-ops'] },
+  { subject: 'maths', grade: 7, id: 'eq1', name: 'One-Step Equations', blurb: 'Find x with one move', arc: 'algebra', needs: ['expr'] },
+  { subject: 'maths', grade: 7, id: 'eq2', name: 'Two-Step Equations', blurb: 'Find x with two moves', arc: 'algebra', needs: ['eq1', 'int-addsub'] },
+  { subject: 'maths', grade: 7, id: 'prob', name: 'Probability', blurb: 'Chance as a fraction', arc: 'shapes', needs: ['frac-equiv', 'ratio'] },
+  { subject: 'maths', grade: 8, id: 'eq3', name: 'Multi-Step Equations', blurb: 'Brackets and x on both sides', arc: 'higher', needs: ['eq2'] },
+  { subject: 'maths', grade: 8, id: 'pythag', name: 'Pythagoras', blurb: 'Sides of a right triangle', arc: 'higher', needs: ['exponents', 'geometry'] },
+  { subject: 'maths', grade: 8, id: 'linear', name: 'Lines & Slope', blurb: 'Steepness and where a line crosses', arc: 'higher', needs: ['eq2', 'int-muldiv'] },
+  { subject: 'maths', grade: 9, id: 'simul', name: 'Simultaneous Equations', blurb: 'Two equations, two unknowns', arc: 'higher', needs: ['eq3'] },
+  { subject: 'maths', grade: 9, id: 'quad', name: 'Quadratics', blurb: 'Equations with x squared', arc: 'higher', needs: ['eq3', 'exponents'] },
   { subject: 'history', id: 'h-first-civ', name: 'First Civilisations', blurb: 'Egypt, Mesopotamia and the first cities', arc: 'ancient', needs: [] },
   { subject: 'history', id: 'h-greece-rome', name: 'Greece & Rome', blurb: 'Democracy, myths and an empire', arc: 'ancient', needs: ['h-first-civ'] },
   { subject: 'history', id: 'h-medieval', name: 'Medieval World', blurb: 'Knights, plague and the Silk Road', arc: 'middle-ages', needs: ['h-greece-rome'] },
@@ -97,7 +106,9 @@ let counter = 0;
 
 /** Build a ready-to-show problem: dedupe distractors, top up numeric ones, order the choices. */
 export function makeProblem(skill: SkillId, level: Level, r: Rng, allowKeypad = false): Problem {
-  return problemFromDraft(ALL_GENERATORS[skill](r, level), skill, level, r, allowKeypad);
+  // Maths generators have three levels; level 4 exists only in the question banks.
+  const genLevel = (SKILL_BY_ID[skill].subject === 'maths' ? Math.min(level, 3) : level) as Level;
+  return problemFromDraft(ALL_GENERATORS[skill](r, genLevel), skill, genLevel, r, allowKeypad);
 }
 
 export function problemFromDraft(full: Draft, skill: SkillId, level: Level, r: Rng, allowKeypad = false): Problem {

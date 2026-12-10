@@ -1,4 +1,9 @@
-export type Level = 1 | 2 | 3;
+/** Maths generators use 1 to 3. Question banks add 4 for high-school questions. */
+export type Level = 1 | 2 | 3 | 4;
+
+/** School grade, roughly ages 10 to 16. */
+export type Grade = 5 | 6 | 7 | 8 | 9 | 10;
+export const GRADES: Grade[] = [5, 6, 7, 8, 9, 10];
 
 export type Subject = 'maths' | 'history' | 'us-history' | 'science';
 
@@ -28,6 +33,12 @@ export type SkillId =
   | 'expr'
   | 'eq1'
   | 'eq2'
+  | 'prob'
+  | 'eq3'
+  | 'pythag'
+  | 'linear'
+  | 'simul'
+  | 'quad'
   | 'geometry'
   | 'mean';
 

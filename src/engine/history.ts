@@ -2,6 +2,7 @@ import type { Gen } from './generators';
 import type { Rng } from './rng';
 import type { Draft, HistorySkillId, Level, WorldHistorySkillId } from './types';
 import { item, type HistoryItem } from './bankItem';
+import { ADVANCED } from './advanced';
 import { SCIENCE } from './science';
 import { US_HISTORY } from './usHistory';
 
@@ -116,22 +117,28 @@ export const HISTORY: Record<WorldHistorySkillId, HistoryItem[]> = {
   ],
 };
 
-export const BANK: Record<HistorySkillId, HistoryItem[]> = { ...HISTORY, ...US_HISTORY, ...SCIENCE };
+const BASE: Record<HistorySkillId, HistoryItem[]> = { ...HISTORY, ...US_HISTORY, ...SCIENCE };
+
+/** Every bank topic: fifteen questions for grades 5 to 8 plus five high-school ones. */
+export const BANK = Object.fromEntries(
+  (Object.keys(BASE) as HistorySkillId[]).map((id) => [id, [...BASE[id], ...ADVANCED[id]]]),
+) as Record<HistorySkillId, HistoryItem[]>;
 
 export const isBankSkill = (skill: string): skill is HistorySkillId => skill in BANK;
 
 /**
  * Deal a question the learner has not had yet in this pass through the topic.
- * Questions at or below the current level come first, then harder ones, and only
- * once every question has been dealt does the topic start again.
+ * Questions closest to the target level come first, and only once every
+ * question has been dealt does the topic start again.
  */
 export function drawHistory(skill: HistorySkillId, level: Level, dealt: string[], recent: string[], r: Rng): Draft {
   const all = BANK[skill];
   const unseen = all.filter((q) => !dealt.includes(q.q));
-  let pool = unseen.filter((q) => q.level <= level);
-  if (!pool.length && unseen.length) {
-    const easiest = Math.min(...unseen.map((q) => q.level));
-    pool = unseen.filter((q) => q.level === easiest);
+  let pool: HistoryItem[] = [];
+  if (unseen.length) {
+    const gap = (q: HistoryItem) => Math.abs(q.level - level);
+    const nearest = Math.min(...unseen.map(gap));
+    pool = unseen.filter((q) => gap(q) === nearest);
   }
   if (!pool.length) pool = all.filter((q) => !recent.includes(q.q));
   if (!pool.length) pool = all;

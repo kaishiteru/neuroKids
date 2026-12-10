@@ -1,11 +1,10 @@
 import type { CompanionDef } from '../data/companions';
 import { nextItem, rankFor } from '../data/rewards';
-import { focusSkills, pipsFor, stateOf, type StartLevel } from '../engine/progress';
+import { focusSkills, gradeOf, pipsFor, stateOf } from '../engine/progress';
 import { SKILL_BY_ID, SUBJECTS } from '../engine/skills';
 import { streak, type Save } from '../store';
-import type { Subject } from '../engine/types';
+import type { Grade, Subject } from '../engine/types';
 import { Buddy } from './Buddy';
-import { StartLevelPicker } from './StartLevel';
 import { SubjectSwitch } from './SubjectSwitch';
 
 export function HomeScreen({
@@ -14,14 +13,14 @@ export function HomeScreen({
   onSubject,
   onTrain,
   onPath,
-  onStartLevel,
+  onGrade,
 }: {
   save: Save;
   def: CompanionDef;
   onSubject: (subject: Subject) => void;
   onTrain: () => void;
   onPath: () => void;
-  onStartLevel: (start: StartLevel) => void;
+  onGrade: (grade: Grade) => void;
 }) {
   const { session } = save;
   const rank = rankFor(save.xp);
@@ -29,6 +28,7 @@ export function HomeScreen({
   const run = streak(save.days);
   const focus = focusSkills(save.progress);
   const upcoming = nextItem(save.episodes);
+  const grade = gradeOf(save.progress);
   const subjectName = SUBJECTS.find((s) => s.id === save.subject)!.name;
   return (
     <div className="screen home">
@@ -68,9 +68,18 @@ export function HomeScreen({
             {upcoming && upcoming.at === episode ? `Finish it to earn the ${upcoming.name}.` : 'You can stop any time and pick it up later.'}
           </p>
         )}
-        {save.subject === 'maths' && !session && save.progress.cards === 0 && (
-          <StartLevelPicker progress={save.progress} onChange={onStartLevel} />
-        )}
+        <div className="level-row">
+          <span>
+            <b>Grade {grade} questions</b>
+            <small>Change this any time.</small>
+          </span>
+          <button className="btn small" disabled={grade <= 5} onClick={() => onGrade((grade - 1) as Grade)}>
+            Easier
+          </button>
+          <button className="btn small" disabled={grade >= 10} onClick={() => onGrade((grade + 1) as Grade)}>
+            Harder
+          </button>
+        </div>
         <button className="btn primary big" onClick={onTrain}>
           {session ? 'Resume episode' : 'Start episode'}
         </button>

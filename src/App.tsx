@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COMPANION_BY_ID } from './data/companions';
-import { newProgress } from './engine/progress';
+import { newProgress, setGrade } from './engine/progress';
 import type { SkillId, Subject } from './engine/types';
 import { applyView, freshSave, loadSave, startSave, storeSave, viewOf, type Save, type Stored } from './store';
 import { BuddyScreen } from './ui/BuddyScreen';
@@ -61,15 +61,21 @@ export function App() {
     >
       {!def ? (
         <div className="scroller" ref={scroller}>
-          <Onboarding onStart={(companion) => setStoredState((s) => startSave(s, companion))} />
+          <Onboarding onStart={(companion, grade) => setStoredState((s) => startSave(s, companion, grade))} />
         </div>
       ) : (
         <>
           <div className="scroller" ref={scroller}>
             {tab === 'home' && (
               <HomeScreen save={save} def={def} onSubject={chooseSubject} onTrain={() => setTab('train')} onPath={() => setTab('path')}
-                onStartLevel={(start) =>
-                  setStoredState((st) => ({ ...st, subjects: { ...st.subjects, maths: { progress: newProgress('maths', start), session: null } } }))
+                onGrade={(grade) =>
+                  setStoredState((st) => {
+                    const { progress, session } = st.subjects[st.subject];
+                    // Nothing answered yet: rebuild the path for the new grade. Otherwise adjust what is there.
+                    const untouched = progress.cards === 0 && !session;
+                    const next = untouched ? newProgress(st.subject, grade) : setGrade(progress, grade);
+                    return { ...st, subjects: { ...st.subjects, [st.subject]: { progress: next, session } } };
+                  })
                 }
               />
             )}
@@ -103,6 +109,13 @@ export function App() {
                 update={update}
                 all={stored.subjects}
                 stored={saved}
+                backup={stored}
+                onRestore={(restored) => {
+                  setStoredState(restored);
+                  setOnly(restored.subjects[restored.subject].session?.only);
+                  setEpoch((e) => e + 1);
+                  setTab('home');
+                }}
                 onReset={() => {
                   setStoredState({ ...freshSave(), settings: save.settings });
                   setOnly(undefined);

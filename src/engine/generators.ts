@@ -1357,6 +1357,318 @@ const mean: Gen = (r, L) => {
   };
 };
 
+// ----------------------------------------------------------------- high school
+
+const COLOURS = ['red', 'blue', 'green'];
+
+const prob: Gen = (r, L) => {
+  if (L === 1) {
+    const a = r.int(2, 6);
+    const b = intNot(r, 2, 7, a);
+    const which = r.int(0, 1);
+    const want = [a, b][which];
+    const n = a + b;
+    return {
+      ask: `A bag has ${a} red and ${b} blue marbles. One is picked at random`,
+      expr: `P(${COLOURS[which]}) = ?`,
+      answer: fmtFrac(want, n),
+      distractors: [fmtFrac(want, n - want), fmtFrac(n - want, n), fmtFrac(1, n), fmtFrac(1, 2), fmtFrac(1, 3)],
+      hint: 'Count the marbles you want, then count all the marbles in the bag.',
+      steps: [`${want} ${COLOURS[which]} out of ${n} marbles`, `P(${COLOURS[which]}) = ${fmtFrac(want, n)}`],
+    };
+  }
+  if (L === 2) {
+    const counts = [r.int(1, 5), r.int(1, 5), r.int(2, 5)];
+    const which = r.int(0, 2);
+    const x = counts[which];
+    const n = counts[0] + counts[1] + counts[2];
+    return {
+      ask: `A bag has ${counts[0]} red, ${counts[1]} blue and ${counts[2]} green marbles. One is picked at random`,
+      expr: `P(not ${COLOURS[which]}) = ?`,
+      answer: fmtFrac(n - x, n),
+      distractors: [fmtFrac(x, n), fmtFrac(n - x - 1, n), fmtFrac(1, 3), fmtFrac(2, 3), fmtFrac(1, n), fmtFrac(1, 2), fmtFrac(3, 4), fmtFrac(1, 4)].filter((t) => t !== '0'),
+      hint: `Count every marble that is not ${COLOURS[which]}, then divide by the total.`,
+      steps: [`${n} marbles in all, ${x} ${COLOURS[which]}`, `${n} − ${x} = ${n - x} are not ${COLOURS[which]}`, `P(not ${COLOURS[which]}) = ${fmtFrac(n - x, n)}`],
+    };
+  }
+  const a = r.int(2, 5);
+  const b = intNot(r, 2, 5, a);
+  const which = r.int(0, 1);
+  const x = [a, b][which];
+  const n = a + b;
+  return {
+    ask: `A bag has ${a} red and ${b} blue marbles. One is picked, put back, then another is picked`,
+    expr: `P(both ${COLOURS[which]}) = ?`,
+    answer: fmtFrac(x * x, n * n),
+    distractors: [fmtFrac(x, n), fmtFrac(x * (x - 1), n * (n - 1)), fmtFrac(x, n * n), fmtFrac(2 * x, n * n), fmtFrac(1, 2)],
+    hint: 'The marble goes back, so both picks have the same chance. Multiply the two chances.',
+    steps: [`Each pick: P(${COLOURS[which]}) = ${fmtFrac(x, n)}`, `${fmtFrac(x, n)} × ${fmtFrac(x, n)} = ${fmtFrac(x * x, n * n)}`],
+  };
+};
+
+const eq3: Gen = (r, L) => {
+  const a = r.int(2, 5);
+  let e: string;
+  let ans: number;
+  let wrong: number[];
+  let hint: string;
+  let steps: string[];
+  if (L === 1) {
+    const x = r.int(1, 9);
+    const b = r.int(1, 6);
+    const c = r.int(1, 9);
+    const d = a * (x + b) + c;
+    ans = x;
+    e = `${a}(x + ${b}) + ${c} = ${d}`;
+    wrong = [x + b, a * x, Math.round((d - c - b) / a)];
+    hint = `Undo the + ${c} first, then divide by ${a}, then deal with what is left in the bracket.`;
+    steps = [`Subtract ${c}: ${a}(x + ${b}) = ${d - c}`, `Divide by ${a}: x + ${b} = ${x + b}`, `Subtract ${b}: x = ${x}`];
+  } else if (L === 2) {
+    const small = r.int(1, 4);
+    const big = small + r.int(2, 4);
+    const x = r.int(2, 9);
+    const b = r.int(1, Math.min(12, (big - small) * x - 1));
+    const d = (big - small) * x - b;
+    ans = x;
+    e = `${big}x − ${b} = ${coef(small)} + ${d}`;
+    wrong = [d + b, Math.round((d + b) / (big + small)), Math.round(d / (big - small))];
+    hint = 'Collect the x terms on the left and the plain numbers on the right.';
+    steps = [
+      `Subtract ${coef(small)}: ${coef(big - small)} − ${b} = ${d}`,
+      `Add ${b}: ${coef(big - small)} = ${d + b}`,
+      `Divide by ${big - small}: x = ${x}`,
+    ];
+  } else {
+    const c = r.int(1, a - 1);
+    const b = r.int(1, 6);
+    let x = 0;
+    let d = 0;
+    while (d === 0) {
+      x = intNot(r, -6, 9, 0);
+      d = (a - c) * x + a * b;
+    }
+    ans = x;
+    const rhs = `${coef(c)} ${d > 0 ? '+' : '−'} ${Math.abs(d)}`;
+    e = `${a}(x + ${b}) = ${rhs}`;
+    wrong = [-x, d - b, x + b];
+    hint = `Expand the bracket first: multiply both x and ${b} by ${a}.`;
+    steps = [
+      `Expand: ${a}x + ${a * b} = ${rhs}`,
+      `Subtract ${coef(c)}: ${coef(a - c)} + ${a * b} = ${fmtInt(d)}`,
+      `Subtract ${a * b}: ${coef(a - c)} = ${fmtInt(d - a * b)}`,
+      ...(a - c === 1 ? [] : [`Divide by ${a - c}: x = ${fmtInt(x)}`]),
+    ];
+  }
+  return {
+    ask: 'Solve for x',
+    expr: e,
+    answer: fmtInt(ans),
+    numeric: ans,
+    distractors: strs(L === 3 ? wrong : positive(wrong)),
+    hint,
+    steps,
+  };
+};
+
+const TRIPLES: [number, number, number][] = [[3, 4, 5], [5, 12, 13], [8, 15, 17]];
+const BIG_TRIPLES: [number, number, number][] = [[7, 24, 25], [20, 21, 29], [9, 40, 41], [12, 35, 37]];
+
+const pythag: Gen = (r, L) => {
+  const [p, q, h] = r.pick(L === 3 ? BIG_TRIPLES : TRIPLES);
+  const k = L === 3 ? r.int(1, 2) : r.int(1, 3);
+  let a = p * k;
+  let b = q * k;
+  const c = h * k;
+  if (r.chance(0.5)) [a, b] = [b, a];
+  const findLeg = L === 2 || (L === 3 && r.chance(0.5));
+  if (!findLeg) {
+    return {
+      ask: 'Right triangle with hypotenuse c',
+      expr: `a = ${a}, b = ${b}, c = ?`,
+      answer: String(c),
+      numeric: c,
+      distractors: strs([a + b, a * a + b * b, Math.round(Math.sqrt(Math.abs(a * a - b * b)))]),
+      hint: 'Square both short sides, add them, then take the square root.',
+      steps: [`${a}^2 + ${b}^2 = ${a * a} + ${b * b} = ${a * a + b * b}`, `c = √${c * c} = ${c}`],
+    };
+  }
+  return {
+    ask: 'Right triangle with hypotenuse c',
+    expr: `a = ?, b = ${b}, c = ${c}`,
+    answer: String(a),
+    numeric: a,
+    distractors: strs([c - b, Math.round(Math.sqrt(c * c + b * b)), c + b]),
+    hint: 'The hypotenuse is the longest side. Square it, subtract the other side squared, then take the square root.',
+    steps: [`${c}^2 − ${b}^2 = ${c * c} − ${b * b} = ${c * c - b * b}`, `a = √${a * a} = ${a}`],
+  };
+};
+
+const linear: Gen = (r, L) => {
+  if (L === 1) {
+    const m = intNot(r, -5, 6, 0);
+    let c = intNot(r, -9, 9, 0);
+    while (c === m || c === -m) c = intNot(r, -9, 9, 0);
+    const mx = m === 1 ? 'x' : m === -1 ? '−x' : `${fmtInt(m)}x`;
+    const line = `y = ${mx} ${c > 0 ? '+' : '−'} ${Math.abs(c)}`;
+    const slope = r.chance(0.5);
+    const ans = slope ? m : c;
+    return {
+      ask: slope ? 'What is the slope of this line?' : 'Where does this line cross the y-axis?',
+      expr: line,
+      answer: fmtInt(ans),
+      numeric: ans,
+      distractors: strs([slope ? c : m, -ans]),
+      hint: slope
+        ? 'In y = mx + c, the slope is the number multiplied by x.'
+        : 'Put x = 0 into the equation and see what y is.',
+      steps: slope
+        ? ['The line has the form y = mx + c', `The number multiplying x is ${fmtInt(m)}, so the slope is ${fmtInt(m)}`]
+        : [`When x = 0, y = ${fmtInt(c)}`, `The line crosses the y-axis at ${fmtInt(c)}`],
+    };
+  }
+  const x1 = r.int(-3, 4);
+  const y1 = r.int(-5, 6);
+  const point = (x: number, y: number) => `(${fmtInt(x)}, ${fmtInt(y)})`;
+  if (L === 2) {
+    const m = intNot(r, -4, 5, 0);
+    const dx = r.int(1, 4);
+    const dy = m * dx;
+    return {
+      ask: 'Find the slope of the line through',
+      expr: `${point(x1, y1)} and ${point(x1 + dx, y1 + dy)}`,
+      answer: fmtInt(m),
+      numeric: m,
+      distractors: [fmtInt(-m), fmtFrac(dx, dy), fmtInt(dy)],
+      hint: 'Slope is the change in y divided by the change in x.',
+      steps: [
+        `Change in y: ${fmtInt(y1 + dy)} − ${paren(y1)} = ${fmtInt(dy)}`,
+        `Change in x: ${fmtInt(x1 + dx)} − ${paren(x1)} = ${dx}`,
+        `${fmtInt(dy)} ÷ ${dx} = ${fmtInt(m)}`,
+      ],
+    };
+  }
+  let dx = 2;
+  let dy = 1;
+  do {
+    dx = r.int(2, 5);
+    dy = intNot(r, -7, 7, 0);
+  } while (gcd(dx, dy) !== 1);
+  const k = r.int(1, 2);
+  return {
+    ask: 'Find the slope of the line through',
+    expr: `${point(x1, y1)} and ${point(x1 + k * dx, y1 + k * dy)}`,
+    answer: fmtFrac(dy, dx),
+    distractors: [fmtFrac(dx, dy), fmtFrac(-dy, dx), fmtInt(k * dy), fmtFrac(dy, dx + 1)],
+    hint: 'Slope is the change in y divided by the change in x. Simplify the fraction.',
+    steps: [
+      `Change in y: ${fmtInt(y1 + k * dy)} − ${paren(y1)} = ${fmtInt(k * dy)}`,
+      `Change in x: ${fmtInt(x1 + k * dx)} − ${paren(x1)} = ${k * dx}`,
+      `Slope = ${fmtFrac(dy, dx)}`,
+    ],
+  };
+};
+
+const simul: Gen = (r, L) => {
+  const findX = r.chance(0.5);
+  let x = r.int(1, 9);
+  let y = r.int(1, 9);
+  let e: string;
+  let hint: string;
+  let steps: string[];
+  let extra: number;
+  if (L === 1) {
+    if (x <= y) [x, y] = [y + 1, x];
+    e = `x + y = ${x + y}, x − y = ${x - y}`;
+    extra = x + y;
+    hint = 'Add the two equations together. The y terms cancel out.';
+    steps = [`Add them: 2x = ${2 * x}`, `x = ${x}`, `Then y = ${x + y} − ${x} = ${y}`];
+  } else if (L === 2) {
+    const a = r.int(2, 4);
+    e = `${a}x + y = ${a * x + y}, x + y = ${x + y}`;
+    extra = x + y;
+    hint = 'Subtract the second equation from the first. The y terms cancel out.';
+    steps = [
+      `Subtract: ${coef(a - 1)} = ${(a - 1) * x}`,
+      ...(a === 2 ? [] : [`x = ${x}`]),
+      `Then y = ${x + y} − ${x} = ${y}`,
+    ];
+  } else {
+    const a = r.int(1, 4);
+    const c = r.int(1, 4);
+    const b = r.int(2, 4);
+    e = `${coef(a)} + ${b}y = ${a * x + b * y}, ${coef(c)} − ${b}y = ${fmtInt(c * x - b * y)}`;
+    extra = a + c;
+    hint = 'Add the two equations together. The y terms cancel out.';
+    steps = [
+      `Add them: ${coef(a + c)} = ${fmtInt((a + c) * x)}`,
+      `x = ${x}`,
+      `Put x back in: ${a * x} + ${b}y = ${a * x + b * y}, so y = ${y}`,
+    ];
+  }
+  const ans = findX ? x : y;
+  return {
+    ask: findX ? 'Find x' : 'Find y',
+    expr: e,
+    answer: String(ans),
+    numeric: ans,
+    distractors: strs(positive([findX ? y : x, extra, x + y])),
+    hint,
+    steps,
+  };
+};
+
+const quad: Gen = (r, L) => {
+  if (L === 1) {
+    const n = r.int(2, 12);
+    const v = r.int(1, 3);
+    const k = r.int(2, 4);
+    const e = v === 1 ? `x^2 = ${n * n}` : v === 2 ? `x^2 − ${n * n} = 0` : `${k}x^2 = ${k * n * n}`;
+    return {
+      ask: 'Find the positive solution',
+      expr: e,
+      answer: String(n),
+      numeric: n,
+      distractors: strs([Math.round((n * n) / 2), n * n, 2 * n]),
+      hint: 'Get x^2 on its own, then ask which number multiplied by itself gives that value.',
+      steps: [
+        ...(v === 2 ? [`Add ${n * n}: x^2 = ${n * n}`] : v === 3 ? [`Divide by ${k}: x^2 = ${n * n}`] : []),
+        `√${n * n} = ${n}`,
+        `The positive solution is x = ${n}`,
+      ],
+    };
+  }
+  let r1 = intNot(r, -9, 9, 0);
+  let r2 = intNot(r, -9, 9, 0);
+  while (r2 === r1 || r2 === -r1) r2 = intNot(r, -9, 9, 0);
+  if (r1 < r2) [r1, r2] = [r2, r1];
+  const factor = (root: number) => (root > 0 ? `(x − ${root})` : `(x + ${-root})`);
+  const larger = r.chance(0.5);
+  const ans = larger ? r1 : r2;
+  const other = larger ? r2 : r1;
+  const b = -(r1 + r2);
+  const c = r1 * r2;
+  const e =
+    L === 2
+      ? `${factor(r1)}${factor(r2)} = 0`
+      : `x^2 ${b > 0 ? '+' : '−'} ${Math.abs(b) === 1 ? '' : Math.abs(b)}x ${c > 0 ? '+' : '−'} ${Math.abs(c)} = 0`;
+  const close = `The ${larger ? 'larger' : 'smaller'} one is ${fmtInt(ans)}`;
+  return {
+    ask: larger ? 'Find the larger solution' : 'Find the smaller solution',
+    expr: e,
+    answer: fmtInt(ans),
+    numeric: ans,
+    distractors: strs([other, -ans, -other]),
+    hint:
+      L === 2
+        ? 'A product is zero when one of its brackets is zero. Solve each bracket.'
+        : `Look for two numbers that multiply to ${fmtInt(c)} and add to ${fmtInt(b)}, then write it as two brackets.`,
+    steps:
+      L === 2
+        ? [`x = ${fmtInt(r1)} or x = ${fmtInt(r2)}`, close]
+        : [`Factorise: ${factor(r1)}${factor(r2)} = 0`, `x = ${fmtInt(r1)} or x = ${fmtInt(r2)}`, close],
+  };
+};
+
 export const GENERATORS: Record<MathsSkillId, Gen> = {
   mult,
   div,
@@ -1378,4 +1690,10 @@ export const GENERATORS: Record<MathsSkillId, Gen> = {
   eq2,
   geometry,
   mean,
+  prob,
+  eq3,
+  pythag,
+  linear,
+  simul,
+  quad,
 };

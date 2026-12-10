@@ -1,6 +1,6 @@
 # NeuroKids
 
-A bite-size maths, history and science trainer for neurodivergent kids aged 10 to 13. One problem per
+A bite-size maths, history and science trainer for neurodivergent kids aged 10 to 16. One problem per
 card, instant feedback, a companion character who reacts, and short "episodes"
 that end on a win.
 
@@ -64,6 +64,27 @@ levels, every one with a clue and a short explanation. Within a topic every
 question is dealt once before any comes back; only a missed card returns early,
 as a comeback. The questions cover widely taught facts and should be reviewed by
 an adult before wider use; add or edit questions in those two files.
+
+### Grades and difficulty
+
+The learner picks a grade (5 to 10) at the start, and each subject then keeps
+its own grade. Home has Easier and Harder buttons, and every card has a "Too
+easy" link that moves that subject up a grade and deals a harder card.
+
+- **Maths:** the grade gives credit for earlier skills, so a ninth grader opens
+  on multi-step equations, Pythagoras and slope, not times tables. Six
+  high-school skills (probability, multi-step equations, Pythagoras, lines and
+  slope, simultaneous equations, quadratics) sit after the original twenty.
+- **History and science:** each topic has 20 questions, 15 for grades 5 to 8 and
+  5 high-school ones (`src/engine/advanced.ts`). The grade decides which are
+  dealt first.
+
+### Keeping progress
+
+Progress is saved in the browser's local storage on the device after every
+answer. It survives closing the app but not clearing site data, and it does not
+sync. Settings, Grown-ups has a backup code that can be copied out and pasted
+back in on the same or another device.
 
 Science is a bank of 120 questions written for this app
 (`src/engine/science.ts`): eight topics across life, physical, and earth and

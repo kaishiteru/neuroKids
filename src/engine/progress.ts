@@ -1,7 +1,7 @@
 import type { Rng } from './rng';
 import { BANK, drawHistory, isBankSkill } from './history';
 import { SKILL_BY_ID, makeProblem, problemFromDraft, skillsOf } from './skills';
-import type { Level, Problem, SkillId, Subject } from './types';
+import type { Grade, Level, Problem, SkillId, Subject } from './types';
 
 /** Points a skill can hold. Four pips of three points each. */
 export const MAX_POINTS = 12;
@@ -24,6 +24,8 @@ export interface SkillState {
 
 export interface Progress {
   subject: Subject;
+  /** The grade the questions are pitched at. Missing in older saves. */
+  grade?: Grade;
   skills: Partial<Record<SkillId, SkillState>>;
   unlocked: SkillId[];
   /** Total cards answered, used as a clock for spacing. */
@@ -36,34 +38,76 @@ export interface Progress {
   dealt?: Partial<Record<SkillId, string[]>>;
 }
 
-export type StartLevel = 'warmup' | 'middle' | 'push';
+export const DEFAULT_GRADE: Grade = 6;
+export const gradeOf = (p: Progress): Grade => p.grade ?? DEFAULT_GRADE;
 
-const STARTS: Record<StartLevel, SkillId[]> = {
-  warmup: ['mult', 'div'],
-  middle: ['mult', 'div', 'order-ops', 'frac-equiv', 'dec-addsub'],
-  push: ['mult', 'div', 'order-ops', 'frac-equiv', 'frac-compare', 'dec-addsub', 'int-addsub', 'expr', 'geometry'],
-};
+/** Question-bank level a grade starts each topic at. Points in the topic raise it from there. */
+const BANK_BASE: Record<Grade, number> = { 5: 1, 6: 1, 7: 2, 8: 2, 9: 3, 10: 4 };
 
-/** Points granted up front so a later start does not begin with times tables. */
-const HEAD_START: Record<StartLevel, Partial<Record<SkillId, number>>> = {
-  warmup: {},
-  middle: { mult: 6, div: 4 },
-  push: { mult: 9, div: 8, 'order-ops': 5, 'frac-equiv': 5, 'dec-addsub': 4 },
-};
+/**
+ * Give a maths learner credit for what their grade has already covered, so a
+ * ninth grader does not begin with times tables. Never lowers anything.
+ */
+function applyHeadStart(p: Progress, grade: number): Progress {
+  const skills = { ...p.skills };
+  const unlocked = [...p.unlocked];
+  for (const s of skillsOf('maths')) {
+    const ahead = grade - (s.grade ?? 99);
+    if (ahead < 0) continue;
+    if (!unlocked.includes(s.id)) unlocked.push(s.id);
+    const points = ahead >= 2 ? MAX_POINTS : ahead === 1 ? 8 : 0;
+    const st = skills[s.id] ?? { points: 0, seen: 0, correct: 0, last: 0 };
+    if (points > st.points) skills[s.id] = { ...st, points };
+  }
+  const next: Progress = { ...p, skills, unlocked };
+  for (let more = newlyUnlockable(next); more.length; more = newlyUnlockable(next)) next.unlocked.push(...more);
+  return next;
+}
 
-export function newProgress(subject: Subject, start: StartLevel = 'warmup'): Progress {
+/** `grade` below 5 means a maths path with no head start at all. */
+export function newProgress(subject: Subject, grade: number = DEFAULT_GRADE): Progress {
+  const stored = Math.min(10, Math.max(5, grade)) as Grade;
   if (subject !== 'maths') {
-    // Other subjects always begin at the start of their timeline.
-    return { subject, skills: {}, unlocked: [skillsOf(subject)[0].id], cards: 0, retry: [], recent: [] };
+    // Topics run in order whatever the grade; the grade sets how hard the questions are.
+    return { subject, grade: stored, skills: {}, unlocked: [skillsOf(subject)[0].id], cards: 0, retry: [], recent: [] };
   }
-  const skills: Progress['skills'] = {};
-  for (const [id, points] of Object.entries(HEAD_START[start])) {
-    skills[id as SkillId] = { points: points!, seen: 0, correct: 0, last: 0 };
+  return applyHeadStart({ subject, grade: stored, skills: {}, unlocked: [], cards: 0, retry: [], recent: [] }, grade);
+}
+
+/**
+ * Change how hard a subject is. Going up a grade in maths adds that grade's head
+ * start; going down drops the techniques in focus by a level. In the other
+ * subjects the grade simply moves which questions are dealt first.
+ */
+export function setGrade(p: Progress, grade: Grade): Progress {
+  const before = gradeOf(p);
+  let next: Progress = { ...p, grade };
+  if (p.subject !== 'maths' || grade === before) return next;
+  if (grade > before) return applyHeadStart(next, grade);
+  const skills = { ...next.skills };
+  for (const id of focusSkills(next)) {
+    const st = stateOf(next, id);
+    skills[id] = { ...st, points: Math.max(0, st.points - 4) };
   }
-  const progress: Progress = { subject, skills, unlocked: [...STARTS[start]], cards: 0, retry: [], recent: [] };
-  // Anything the head start already qualifies for is open from the beginning.
-  progress.unlocked.push(...newlyUnlockable(progress));
+  next = { ...next, skills };
+  return next;
+}
+
+/** The learner said a card was too easy: go up a grade, or at the top grade lift that skill a level. */
+export function tooEasy(p: Progress, skill: SkillId): Progress {
+  const grade = gradeOf(p);
+  if (grade < 10) return setGrade(p, (grade + 1) as Grade);
+  const st = stateOf(p, skill);
+  const progress: Progress = { ...p, skills: { ...p.skills, [skill]: { ...st, points: Math.min(MAX_POINTS, st.points + 4) } } };
+  progress.unlocked = [...progress.unlocked, ...newlyUnlockable(progress)];
   return progress;
+}
+
+/** The level of the next card for a skill. */
+export function cardLevel(p: Progress, skill: SkillId): Level {
+  const byPoints = levelFor(stateOf(p, skill).points);
+  if (!isBankSkill(skill)) return byPoints;
+  return Math.min(4, BANK_BASE[gradeOf(p)] + byPoints - 1) as Level;
 }
 
 export const stateOf = (p: Progress, id: SkillId): SkillState =>
@@ -125,8 +169,9 @@ export function nextProblem(p: Progress, r: Rng, opts: { only?: SkillId; avoid?:
   // Once a skill is going well, sometimes ask for a typed answer instead of a tap.
   const keypad = st.points >= 6 && r.chance(0.3);
   if (isBankSkill(skill)) {
-    const draft = drawHistory(skill, levelFor(st.points), p.dealt?.[skill] ?? [], p.recent, r);
-    return problemFromDraft(draft, skill, levelFor(st.points), r);
+    const level = cardLevel(p, skill);
+    const draft = drawHistory(skill, level, p.dealt?.[skill] ?? [], p.recent, r);
+    return problemFromDraft(draft, skill, level, r);
   }
   // Re-draw a few times rather than repeat a question the learner has just seen.
   let problem = makeProblem(skill, levelFor(st.points), r, keypad);

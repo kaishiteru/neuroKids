@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CompanionDef } from '../data/companions';
 import { itemsEarned, rankFor, storyBeat, type Item } from '../data/rewards';
 import { MINUS, toSpeech } from '../engine/format';
-import { nextProblem, record, type Outcome, type Progress } from '../engine/progress';
+import { gradeOf, nextProblem, record, tooEasy, type Outcome, type Progress } from '../engine/progress';
 import { makeRng } from '../engine/rng';
 import { SKILL_BY_ID } from '../engine/skills';
 import type { Problem, SkillId } from '../engine/types';
@@ -273,6 +273,20 @@ export function Feed({
     timer.current = window.setTimeout(() => showNext({ run, combo }), settings.still ? 0 : 170);
   }
 
+  /** The learner says this is too easy: step the subject up and deal a harder card. */
+  function harder() {
+    if (phase !== 'ask' || leaving) return;
+    const p = progressRef.current;
+    const stepped = tooEasy(p, card.skill);
+    const progress = { ...stepped, retry: stepped.retry.map((q) => (q.problem.id === card.id ? { ...q, due: p.cards + 3 } : q)) };
+    progressRef.current = progress;
+    update((s) => ({ ...s, progress }));
+    setLine(gradeOf(progress) > gradeOf(p) ? `Turning it up to Grade ${gradeOf(progress)}. Here we go!` : 'Turning it up. Here we go!');
+    sfx('combo');
+    setLeaving(true);
+    timer.current = window.setTimeout(() => showNext({ run, combo }), settings.still ? 0 : 170);
+  }
+
   function nextEpisode() {
     setSummary(null);
     setResting(false);
@@ -537,9 +551,14 @@ export function Feed({
 
       <div className="feed-foot">
         {phase === 'ask' ? (
-          <button className="link" onClick={skip}>
-            Skip for now
-          </button>
+          <>
+            <button className="link" onClick={skip}>
+              Skip for now
+            </button>
+            <button className="link" onClick={harder}>
+              Too easy
+            </button>
+          </>
         ) : (
           <span className="muted small">{phase === 'retry' ? 'One more try. No rush.' : ' '}</span>
         )}

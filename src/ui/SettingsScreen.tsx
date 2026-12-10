@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { pipsFor, stateOf } from '../engine/progress';
 import { SKILLS } from '../engine/skills';
-import { streak, type Save, type Settings, type Stored } from '../store';
+import { exportSave, importSave, streak, type Save, type Settings, type Stored } from '../store';
 
 function Toggle({ label, detail, on, onChange }: { label: string; detail: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -15,7 +15,75 @@ function Toggle({ label, detail, on, onChange }: { label: string; detail: string
   );
 }
 
-function GrownUps({ save, all, onReset }: { save: Save; all: Stored['subjects']; onReset: () => void }) {
+function Backup({ backup, onRestore }: { backup: Stored; onRestore: (restored: Stored) => void }) {
+  const [code, setCode] = useState('');
+  const [note, setNote] = useState('');
+  const [pending, setPending] = useState<Stored | null>(null);
+  const copy = () => {
+    const text = exportSave(backup);
+    setCode(text);
+    setPending(null);
+    navigator.clipboard
+      .writeText(text)
+      .then(() => setNote('Copied. Paste it somewhere safe, like a note or an email to yourself.'))
+      .catch(() => setNote('Select all of the code in the box and copy it somewhere safe.'));
+  };
+  const check = () => {
+    const restored = importSave(code);
+    setPending(restored);
+    setNote(restored ? 'This replaces all progress on this device with the progress in the code.' : 'That does not look like a full backup code. Paste the whole code and try again.');
+  };
+  return (
+    <div className="backup">
+      <h3 className="card-title">Back up or move progress</h3>
+      <p className="muted small">
+        Progress lives in this browser on this device. It stays after closing the app, but is lost if the browser's site data is cleared, and it does
+        not follow you to another device. A backup code lets you keep a copy or move it.
+      </p>
+      <textarea
+        id="backup-code"
+        aria-label="Backup code"
+        rows={3}
+        value={code}
+        placeholder="Paste a backup code here to restore it"
+        onChange={(e) => {
+          setCode(e.target.value);
+          setPending(null);
+          setNote('');
+        }}
+      />
+      {note && <p className="small">{note}</p>}
+      <div className="stack row">
+        {pending ? (
+          <button className="btn danger" onClick={() => onRestore(pending)}>
+            Yes, replace progress
+          </button>
+        ) : (
+          <button className="btn ghost" disabled={!code.trim()} onClick={check}>
+            Restore from code
+          </button>
+        )}
+        <button className="btn ghost" onClick={copy}>
+          Copy backup code
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function GrownUps({
+  save,
+  all,
+  onReset,
+  backup,
+  onRestore,
+}: {
+  save: Save;
+  all: Stored['subjects'];
+  onReset: () => void;
+  backup: Stored;
+  onRestore: (restored: Stored) => void;
+}) {
   const st8 = (s: (typeof SKILLS)[number]) => stateOf(all[s.subject].progress, s.id);
   const [confirming, setConfirming] = useState(false);
   const accuracy = save.answered ? Math.round((save.firstTry / save.answered) * 100) : 0;
@@ -69,9 +137,8 @@ function GrownUps({ save, all, onReset }: { save: Save; all: Stored['subjects'];
           </table>
         </div>
       )}
-      <p className="muted small">
-        Progress is stored only in this browser on this device. Nothing is sent anywhere, and there are no accounts, ads or purchases.
-      </p>
+      <Backup backup={backup} onRestore={onRestore} />
+      <p className="muted small">Nothing is sent anywhere, and there are no accounts, ads or purchases.</p>
       {confirming ? (
         <div className="confirm">
           <p>Erase all progress, rank and gear on this device?</p>
@@ -99,6 +166,8 @@ export function SettingsScreen({
   onReset,
   stored,
   all,
+  backup,
+  onRestore,
 }: {
   save: Save;
   update: (fn: (s: Save) => Save) => void;
@@ -106,6 +175,8 @@ export function SettingsScreen({
   /** False when the browser refused to store progress. */
   stored: boolean;
   all: Stored['subjects'];
+  backup: Stored;
+  onRestore: (restored: Stored) => void;
 }) {
   const { settings } = save;
   const set = (patch: Partial<Settings>) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
@@ -157,7 +228,7 @@ export function SettingsScreen({
 
       <h2 className="section-title">Grown-ups</h2>
       {open ? (
-        <GrownUps save={save} all={all} onReset={onReset} />
+        <GrownUps save={save} all={all} onReset={onReset} backup={backup} onRestore={onRestore} />
       ) : (
         <button
           className={`btn ghost hold ${holding ? 'holding' : ''}`}

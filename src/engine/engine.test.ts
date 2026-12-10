@@ -3,7 +3,7 @@ import { gcd, toSpeech } from './format';
 import { makeRng } from './rng';
 import { SKILLS, SKILL_BY_ID, makeProblem, skillsOf } from './skills';
 import { BANK } from './history';
-import { focusSkills, newProgress, nextProblem, record, stateOf, UNLOCK_AT } from './progress';
+import { cardLevel, focusSkills, gradeOf, newProgress, nextProblem, record, setGrade, stateOf, tooEasy, UNLOCK_AT } from './progress';
 import type { Level, Problem, SkillId } from './types';
 
 // ---- An independent evaluator for the problem markup, using exact fractions. ----
@@ -174,7 +174,8 @@ function isCorrect(p: Problem, candidate: string): boolean {
       return eq(evaluate(withX(expr, x)), value(candidate));
     }
     case 'eq1':
-    case 'eq2': {
+    case 'eq2':
+    case 'eq3': {
       const [l, r] = withX(expr, candidate).split('=');
       return eq(evaluate(l), evaluate(r));
     }
@@ -196,6 +197,52 @@ function isCorrect(p: Problem, candidate: string): boolean {
       if (ask === 'Find the range') return c === sorted[4] - sorted[0];
       const [count, m] = nums(ask);
       return xs.reduce((a, b) => a + b, 0) + c === count * m;
+    }
+    case 'prob': {
+      const counts = nums(ask);
+      const total = counts.reduce((a, b) => a + b, 0);
+      const x = counts[['red', 'blue', 'green'].findIndex((c) => expr.includes(c))];
+      const want = expr.includes('not') ? q(total - x, total) : expr.includes('both') ? q(x * x, total * total) : q(x, total);
+      const m = /^\{(\d+)\/(\d+)\}$/.exec(candidate);
+      return !!m && gcd(+m[1], +m[2]) === 1 && eq(want, evaluate(candidate));
+    }
+    case 'pythag': {
+      const [m, n] = nums(expr);
+      const c = Number(candidate);
+      return expr.startsWith('a = ?') ? c > 0 && c * c === n * n - m * m : c * c === m * m + n * n;
+    }
+    case 'linear': {
+      const signed = (text: string) => (text.match(/−?\d+/g) ?? []).map((t) => Number(t.replace('−', '-')));
+      const line = /^y = (−?)(\d*)x ([+−]) (\d+)$/.exec(expr);
+      if (line) {
+        const slope = (line[1] ? -1 : 1) * Number(line[2] || 1);
+        const cut = (line[3] === '−' ? -1 : 1) * Number(line[4]);
+        return signed(candidate)[0] === (ask.includes('slope') ? slope : cut) && /^−?\d+$/.test(candidate);
+      }
+      const [x1, y1, x2, y2] = signed(expr);
+      return eq(value(candidate), q(y2 - y1, x2 - x1));
+    }
+    case 'simul': {
+      const sides = expr.split(', ').map((e) => e.split('='));
+      const sols: [number, number][] = [];
+      for (let x = 0; x <= 12; x++) {
+        for (let y = 0; y <= 12; y++) {
+          const sub = (t: string) => evaluate(t.replace(/x/g, `(${x})`).replace(/y/g, `(${y})`));
+          if (sides.every(([l, r]) => eq(sub(l), sub(r)))) sols.push([x, y]);
+        }
+      }
+      return sols.length === 1 && candidate === String(sols[0][ask === 'Find x' ? 0 : 1]);
+    }
+    case 'quad': {
+      const [l, r] = expr.split('=');
+      const roots: number[] = [];
+      for (let x = -20; x <= 20; x++) {
+        const at = x < 0 ? `−${-x}` : String(x);
+        if (eq(evaluate(withX(l, at)), evaluate(withX(r, at)))) roots.push(x);
+      }
+      const c = Number(candidate.replace('−', '-'));
+      if (ask.includes('positive')) return c > 0 && roots.includes(c);
+      return roots.length === 2 && c === (ask.includes('larger') ? roots[1] : roots[0]);
     }
     default:
       return false;
@@ -236,7 +283,7 @@ describe('history bank', () => {
   it('has five questions per level, unique prompts and four distinct options each', () => {
     const prompts = new Set<string>();
     for (const [skill, items] of Object.entries(BANK)) {
-      for (const level of [1, 2, 3]) expect(items.filter((i) => i.level === level).length, `${skill} L${level}`).toBe(5);
+      for (const level of [1, 2, 3, 4]) expect(items.filter((i) => i.level === level).length, `${skill} L${level}`).toBe(5);
       for (const item of items) {
         expect(prompts.has(item.q), item.q).toBe(false);
         prompts.add(item.q);
@@ -255,7 +302,7 @@ describe('history bank', () => {
       expect(p.unlocked.every((id) => SKILL_BY_ID[id].subject === subject)).toBe(true);
     });
 
-    it(`deals all 15 ${subject} questions in a topic before any repeats`, () => {
+    it(`deals all 20 ${subject} questions in a topic before any repeats`, () => {
       const r = makeRng(9);
       const only = skillsOf(subject)[0].id;
       let p = newProgress(subject);
@@ -265,9 +312,14 @@ describe('history bank', () => {
         seen.push(problem.expr);
         p = record(p, problem, 'first-try').progress;
       }
-      expect(new Set(seen.slice(0, 15)).size).toBe(15);
-      expect(new Set(seen.slice(15)).size).toBe(15);
-      expect(seen[15]).not.toBe(seen[14]);
+      for (let n = 0; n < 10; n++) {
+        const problem = nextProblem(p, r, { only });
+        seen.push(problem.expr);
+        p = record(p, problem, 'first-try').progress;
+      }
+      expect(new Set(seen.slice(0, 20)).size).toBe(20);
+      expect(new Set(seen.slice(20)).size).toBe(20);
+      expect(seen[20]).not.toBe(seen[19]);
     });
   }
 });
@@ -275,8 +327,8 @@ describe('history bank', () => {
 describe('scheduler', () => {
   it('unlocks every skill for a learner who keeps answering correctly', () => {
     const r = makeRng(7);
-    let p = newProgress('maths', 'warmup');
-    for (let n = 0; n < 2500; n++) {
+    let p = newProgress('maths', 4);
+    for (let n = 0; n < 4000; n++) {
       const problem = nextProblem(p, r);
       p = record(p, problem, 'first-try').progress;
     }
@@ -286,7 +338,7 @@ describe('scheduler', () => {
 
   it('only serves unlocked skills and brings a missed card back', () => {
     const r = makeRng(11);
-    let p = newProgress('maths', 'warmup');
+    let p = newProgress('maths', 4);
     const first = nextProblem(p, r);
     p = record(p, first, 'missed').progress;
     const seen: SkillId[] = [];
@@ -308,7 +360,7 @@ describe('scheduler', () => {
 
   it('never drops points below zero and opens skills at the unlock threshold', () => {
     const r = makeRng(3);
-    let p = newProgress('maths', 'warmup');
+    let p = newProgress('maths', 4);
     p = record(p, makeProblem('mult', 1, r), 'missed').progress;
     expect(stateOf(p, 'mult').points).toBe(0);
     let opened: SkillId[] = [];
@@ -319,5 +371,37 @@ describe('scheduler', () => {
     }
     expect(opened).toContain('frac-equiv');
     expect(opened).toContain('geometry');
+  });
+});
+
+describe('grades', () => {
+  it('gives older learners a head start in maths and never begins them on times tables', () => {
+    expect(focusSkills(newProgress('maths', 5))).toEqual(['mult', 'div', 'order-ops']);
+    const ninth = newProgress('maths', 9);
+    expect(focusSkills(ninth)).toEqual(['eq3', 'pythag', 'linear']);
+    expect(ninth.unlocked).toContain('quad');
+    expect(newProgress('maths', 10).unlocked.length).toBe(skillsOf('maths').length);
+  });
+
+  it('pitches bank questions by grade and deals the hardest tier to grade 10', () => {
+    const r = makeRng(21);
+    expect(cardLevel(newProgress('science', 5), 's-cells')).toBe(1);
+    expect(cardLevel(newProgress('science', 8), 's-cells')).toBe(2);
+    const p = newProgress('science', 10);
+    for (let n = 0; n < 5; n++) expect(nextProblem(p, r, { only: 's-cells' }).level).toBe(4);
+  });
+
+  it('moves up a grade when a card is too easy and keeps earned points when moving', () => {
+    let p = newProgress('maths', 6);
+    p = tooEasy(p, 'order-ops');
+    expect(gradeOf(p)).toBe(7);
+    expect(stateOf(p, 'order-ops').points).toBe(12);
+    const down = setGrade(p, 6);
+    expect(gradeOf(down)).toBe(6);
+    expect(down.unlocked).toEqual(p.unlocked);
+    let top = newProgress('history', 10);
+    top = tooEasy(top, 'h-first-civ');
+    expect(gradeOf(top)).toBe(10);
+    expect(stateOf(top, 'h-first-civ').points).toBe(4);
   });
 });

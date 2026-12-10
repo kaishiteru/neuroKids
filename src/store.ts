@@ -1,6 +1,6 @@
 import type { CompanionId } from './data/companions';
-import { newProgress, type Progress, type StartLevel } from './engine/progress';
-import type { Problem, SkillId, Subject } from './engine/types';
+import { newProgress, type Progress } from './engine/progress';
+import type { Grade, Problem, SkillId, Subject } from './engine/types';
 
 export interface Settings {
   sound: boolean;
@@ -45,6 +45,8 @@ export interface Session {
 interface Shared {
   v: 2;
   companion: CompanionId | null;
+  /** The grade chosen when starting. Each subject then keeps its own, which can drift from this. */
+  grade?: Grade;
   look: Look;
   /** The subject currently selected on the home screen. */
   subject: Subject;
@@ -122,21 +124,48 @@ export function freshSave(): Stored {
   };
 }
 
+/** Fill in anything a save from an older version lacks. Returns null if it is not a save at all. */
+function normalise(parsed: unknown): Stored | null {
+  const p = parsed as Stored | null;
+  if (!p || p.v !== 2 || !p.subjects || typeof p.subjects !== 'object') return null;
+  const fresh = freshSave();
+  return {
+    ...fresh,
+    ...p,
+    subjects: { ...fresh.subjects, ...p.subjects },
+    settings: { ...fresh.settings, ...p.settings },
+  };
+}
+
+/** The whole save as a code that can be copied to another device or kept as a backup. */
+export function exportSave(save: Stored): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(save));
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return 'NK2.' + btoa(binary);
+}
+
+/** Read a backup code back into a save, or null if the code is damaged or not one of ours. */
+export function importSave(code: string): Stored | null {
+  try {
+    const body = code.trim().replace(/\s+/g, '');
+    if (!body.startsWith('NK2.')) return null;
+    const binary = atob(body.slice(4));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return normalise(JSON.parse(new TextDecoder().decode(bytes)));
+  } catch {
+    return null;
+  }
+}
+
 /** Storage can be missing or blocked (private mode, embedded viewers), so every call is guarded. */
 export function loadSave(): Stored {
   const fresh = freshSave();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Stored;
-      if (parsed && parsed.v === 2 && parsed.subjects) {
-        return {
-          ...fresh,
-          ...parsed,
-          subjects: { ...fresh.subjects, ...parsed.subjects },
-          settings: { ...fresh.settings, ...parsed.settings },
-        };
-      }
+      const current = normalise(JSON.parse(raw));
+      if (current) return current;
     }
     // Carry over a save from before subjects existed: it was all maths.
     const old = localStorage.getItem(OLD_KEY);
@@ -171,12 +200,14 @@ export function storeSave(save: Stored): boolean {
   }
 }
 
-/** Maths begins at the middle level until the learner picks another on Home. */
-export function startSave(save: Stored, companion: CompanionId, start: StartLevel = 'middle'): Stored {
+/** Begin with a training partner and a grade. Every subject starts pitched at that grade. */
+export function startSave(save: Stored, companion: CompanionId, grade: Grade): Stored {
+  const start = (subject: Subject): SubjectState => ({ progress: newProgress(subject, grade), session: null });
   return {
     ...save,
     companion,
-    subjects: { ...save.subjects, maths: { progress: newProgress('maths', start), session: null } },
+    grade,
+    subjects: { maths: start('maths'), history: start('history'), 'us-history': start('us-history'), science: start('science') },
   };
 }
 
